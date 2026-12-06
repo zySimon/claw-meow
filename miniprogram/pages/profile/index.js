@@ -59,13 +59,22 @@ Page({
 
   onUnload() {
     app.unsubscribe(this._syncFn);
+    app.setTabBarHidden(this, false);
+  },
+
+  onHide() {
+    app.setTabBarHidden(this, false);
   },
 
   onShow() {
     app.syncTabBar(this, 3);
+    const hasOpenSheet = Boolean(this.data.showOnboardSheet || this.data.showEditProfileSheet || this.data.showDeleteSheet);
     if (app.globalData.pendingOpenOnboard) {
       app.globalData.pendingOpenOnboard = false;
       this.setData({ showOnboardSheet: true });
+      app.setTabBarHidden(this, true);
+    } else {
+      app.setTabBarHidden(this, hasOpenSheet);
     }
     this.refreshView();
     this.loadSocialDetails();
@@ -233,6 +242,7 @@ Page({
 
   onOpenEditProfile() {
     const me = app.getCurrentUser();
+    app.setTabBarHidden(this, true);
     this.setData({
       showEditProfileSheet: true,
       editProfile: {
@@ -297,6 +307,7 @@ Page({
     });
     if (ok) {
       this.setData({ showEditProfileSheet: false });
+      app.setTabBarHidden(this, false);
     }
   },
 
@@ -350,10 +361,12 @@ Page({
 
   /* 30 秒极速建档逻辑 */
   onOpenOnboardSheet() {
+    app.setTabBarHidden(this, true);
     this.setData({ showOnboardSheet: true });
   },
 
   onCloseSheets() {
+    app.setTabBarHidden(this, false);
     this.setData({
       showOnboardSheet: false,
       showDeleteSheet: false,
@@ -465,6 +478,7 @@ Page({
     });
 
     this.setData({ showOnboardSheet: false, 'onboard.name': '' });
+    app.setTabBarHidden(this, false);
     this.refreshView();
     wx.showToast({ title: `🎉「${name}」名片已生成！`, icon: 'success' });
   },
@@ -536,6 +550,7 @@ Page({
     }
     this.setData({ subPage: '' });
     if (res.isNewUser || Number(res.user.petCount || 0) === 0) {
+      app.setTabBarHidden(this, true);
       this.setData({ showOnboardSheet: true });
     }
     this.refreshView();
@@ -543,6 +558,7 @@ Page({
   },
 
   onOpenDeleteSheet() {
+    app.setTabBarHidden(this, true);
     this.setData({ showDeleteSheet: true, deleteConfirmWord: '' });
   },
 
@@ -559,6 +575,7 @@ Page({
     app.persistLocal();
     await api.request('POST', '/api/account/delete');
     this.setData({ showDeleteSheet: false });
+    app.setTabBarHidden(this, false);
     this.refreshView();
     wx.showToast({ title: '已受理注销（7天冷静期）', icon: 'none' });
   },

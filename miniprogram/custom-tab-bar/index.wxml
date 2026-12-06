@@ -1,4 +1,4 @@
-<view class="paw-tabbar">
+<view wx:if="{{!hidden}}" class="paw-tabbar">
   <!-- 0: 首页社区 -->
   <view class="tab-item" data-index="0" data-path="/pages/home/index" bindtap="onSwitchTab">
     <image class="tab-icon" src="{{selected === 0 ? '/assets/icons/tab_home_active.png' : '/assets/icons/tab_home.png'}}" mode="aspectFit" />

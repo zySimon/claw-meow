@@ -367,7 +367,7 @@
   </block>
 
   <!-- UX 流程 1：30 秒极速建档弹窗（支持 wx.chooseMedia 传真实宠物头像） -->
-  <view wx:if="{{showOnboardSheet}}" class="sheet-mask" bindtap="onCloseSheets">
+  <view wx:if="{{showOnboardSheet}}" class="sheet-mask" bindtap="onCloseSheets" catchtouchmove="noop">
     <view class="sheet-panel" catchtap="noop">
       <view class="sheet-bar"></view>
       <view class="sheet-head">
@@ -378,47 +378,51 @@
         <view class="sheet-close-btn" bindtap="onCloseSheets">✕</view>
       </view>
 
-      <!-- 头像上传与预设快选 -->
-      <view class="onboard-av-row">
-        <view class="picked-av-wrap" bindtap="onChoosePetAvatar">
-          <image class="picked-av" src="{{onboard.avatar}}" mode="aspectFill" />
-          <text class="picked-av-tip">📷 换头像</text>
+      <scroll-view scroll-y class="sheet-scroll">
+        <!-- 头像上传与预设快选 -->
+        <view class="onboard-av-row">
+          <view class="picked-av-wrap" bindtap="onChoosePetAvatar">
+            <image class="picked-av" src="{{onboard.avatar}}" mode="aspectFill" />
+            <text class="picked-av-tip">📷 换头像</text>
+          </view>
+          <scroll-view class="preset-av-scroll" scroll-x enable-flex>
+            <image wx:for="{{presetAvatars}}" wx:key="*this" src="{{item}}" mode="aspectFill"
+                   class="preset-av {{onboard.avatar === item ? 'is-on' : ''}}"
+                   data-url="{{item}}" bindtap="onPickPresetAvatar" />
+          </scroll-view>
         </view>
-        <scroll-view class="preset-av-scroll" scroll-x enable-flex>
-          <image wx:for="{{presetAvatars}}" wx:key="*this" src="{{item}}" mode="aspectFill"
-                 class="preset-av {{onboard.avatar === item ? 'is-on' : ''}}"
-                 data-url="{{item}}" bindtap="onPickPresetAvatar" />
-        </scroll-view>
-      </view>
 
-      <view class="two-col-inputs">
-        <input class="warm-input" placeholder="毛孩子昵称(如:豆包)" value="{{onboard.name}}" bindinput="onOnboardName" />
-        <input class="warm-input" placeholder="品种(如:柴犬/英短)" value="{{onboard.breed}}" bindinput="onOnboardBreed" />
-      </view>
+        <view class="two-col-inputs">
+          <input class="warm-input" placeholder="毛孩子昵称(如:豆包)" cursor-spacing="120" value="{{onboard.name}}" bindinput="onOnboardName" />
+          <input class="warm-input" placeholder="品种(如:柴犬/英短)" cursor-spacing="120" value="{{onboard.breed}}" bindinput="onOnboardBreed" />
+        </view>
 
-      <view class="two-col-inputs" style="margin-top:16rpx;">
-        <view class="seg-btn {{onboard.species === 'dog' ? 'is-on' : ''}}" data-sp="dog" bindtap="onOnboardSpecies">🐶 汪星人</view>
-        <view class="seg-btn {{onboard.species === 'cat' ? 'is-on' : ''}}" data-sp="cat" bindtap="onOnboardSpecies">🐱 喵星人</view>
-      </view>
+        <view class="two-col-inputs" style="margin-top:16rpx;">
+          <view class="seg-btn {{onboard.species === 'dog' ? 'is-on' : ''}}" data-sp="dog" bindtap="onOnboardSpecies">🐶 汪星人</view>
+          <view class="seg-btn {{onboard.species === 'cat' ? 'is-on' : ''}}" data-sp="cat" bindtap="onOnboardSpecies">🐱 喵星人</view>
+        </view>
 
-      <view class="two-col-inputs" style="margin:16rpx 0 20rpx;">
-        <view class="seg-btn {{onboard.gender === 'male' ? 'is-on' : ''}}" data-gd="male" bindtap="onOnboardGender">♂ 弟弟</view>
-        <view class="seg-btn {{onboard.gender === 'female' ? 'is-on' : ''}}" data-gd="female" bindtap="onOnboardGender">♀ 妹妹</view>
-      </view>
+        <view class="two-col-inputs" style="margin:16rpx 0 20rpx;">
+          <view class="seg-btn {{onboard.gender === 'male' ? 'is-on' : ''}}" data-gd="male" bindtap="onOnboardGender">♂ 弟弟</view>
+          <view class="seg-btn {{onboard.gender === 'female' ? 'is-on' : ''}}" data-gd="female" bindtap="onOnboardGender">♀ 妹妹</view>
+        </view>
 
-      <view class="t-subtitle" style="font-size:25rpx;margin-bottom:12rpx;">点选 3 个性格标签 ({{onboard.tags.length}}/3)</view>
-      <view class="tag-pool">
-        <view wx:for="{{tagPool}}" wx:key="*this"
-              class="pool-chip {{helper.contains(onboard.tags, item) ? 'is-on' : ''}}"
-              data-tag="{{item}}" bindtap="onToggleOnboardTag">{{item}}</view>
-      </view>
+        <view class="t-subtitle" style="font-size:25rpx;margin-bottom:12rpx;">点选 3 个性格标签 ({{onboard.tags.length}}/3)</view>
+        <view class="tag-pool">
+          <view wx:for="{{tagPool}}" wx:key="*this"
+                class="pool-chip {{helper.contains(onboard.tags, item) ? 'is-on' : ''}}"
+                data-tag="{{item}}" bindtap="onToggleOnboardTag">{{item}}</view>
+        </view>
+      </scroll-view>
 
-      <view class="btn-primary" style="margin-top:26rpx;" bindtap="onSubmitCreatePet">✨ 生成宠物名片并立即出场</view>
+      <view class="sheet-foot">
+        <view class="btn-primary" bindtap="onSubmitCreatePet">✨ 生成宠物名片并立即出场</view>
+      </view>
     </view>
   </view>
 
   <!-- 编辑主人头像与资料弹窗 -->
-  <view wx:if="{{showEditProfileSheet}}" class="sheet-mask" bindtap="onCloseSheets">
+  <view wx:if="{{showEditProfileSheet}}" class="sheet-mask" bindtap="onCloseSheets" catchtouchmove="noop">
     <view class="sheet-panel" catchtap="noop">
       <view class="sheet-bar"></view>
       <view class="sheet-head">
@@ -429,39 +433,52 @@
         <view class="sheet-close-btn" bindtap="onCloseSheets">✕</view>
       </view>
 
-      <view class="onboard-av-row">
-        <view class="picked-av-wrap" bindtap="onChooseMyAvatarInSheet">
-          <image class="picked-av" src="{{editProfile.avatar}}" mode="aspectFill" />
-          <text class="picked-av-tip">📷 选照片</text>
+      <scroll-view scroll-y class="sheet-scroll">
+        <view class="onboard-av-row">
+          <view class="picked-av-wrap" bindtap="onChooseMyAvatarInSheet">
+            <image class="picked-av" src="{{editProfile.avatar}}" mode="aspectFill" />
+            <text class="picked-av-tip">📷 选照片</text>
+          </view>
+          <scroll-view class="preset-av-scroll" scroll-x enable-flex>
+            <image wx:for="{{presetAvatars}}" wx:key="*this" src="{{item}}" mode="aspectFill"
+                   class="preset-av {{editProfile.avatar === item ? 'is-on' : ''}}"
+                   data-url="{{item}}" bindtap="onPickProfilePresetAvatar" />
+          </scroll-view>
         </view>
-        <scroll-view class="preset-av-scroll" scroll-x enable-flex>
-          <image wx:for="{{presetAvatars}}" wx:key="*this" src="{{item}}" mode="aspectFill"
-                 class="preset-av {{editProfile.avatar === item ? 'is-on' : ''}}"
-                 data-url="{{item}}" bindtap="onPickProfilePresetAvatar" />
-        </scroll-view>
+
+        <view class="sec-caption">主人昵称</view>
+        <input class="warm-input" placeholder="输入新的昵称" cursor-spacing="120" value="{{editProfile.nickname}}" bindinput="onEditNickInput" />
+      </scroll-view>
+
+      <view class="sheet-foot">
+        <view class="btn-primary" bindtap="onSubmitProfileEdit">✓ 保存头像与资料</view>
       </view>
-
-      <view class="sec-caption">主人昵称</view>
-      <input class="warm-input" placeholder="输入新的昵称" value="{{editProfile.nickname}}" bindinput="onEditNickInput" />
-
-      <view class="btn-primary" style="margin-top:26rpx;" bindtap="onSubmitProfileEdit">✓ 保存头像与资料</view>
     </view>
   </view>
 
   <!-- 注销账号二次确认合规抽屉 -->
-  <view wx:if="{{showDeleteSheet}}" class="sheet-mask" bindtap="onCloseSheets">
+  <view wx:if="{{showDeleteSheet}}" class="sheet-mask" bindtap="onCloseSheets" catchtouchmove="noop">
     <view class="sheet-panel" catchtap="noop">
       <view class="sheet-bar"></view>
-      <view class="t-subtitle" style="color:#C2185B;">⚠️ 申请注销爪友圈账号</view>
-      <view class="warn-card">
-        <view>1. 名下绑定的全部宠物名片（七喜、糯米等）将被清空；</view>
-        <view>2. 社区动态、点赞评论及私聊记录将无法恢复；</view>
-        <view>3. 提交后进入 7 天冷静期，期间可随时撤销。</view>
+      <view class="sheet-head">
+        <view class="t-subtitle" style="color:#C2185B;">⚠️ 申请注销爪友圈账号</view>
+        <view class="sheet-close-btn" bindtap="onCloseSheets">✕</view>
       </view>
-      <input class="warm-input" style="margin:20rpx 0;" placeholder="请输入「确认注销」四个字" value="{{deleteConfirmWord}}" bindinput="onDeleteWordInput" />
-      <view class="two-col-inputs">
-        <view class="btn-warm-ghost" style="height:82rpx;" bindtap="onCloseSheets">再想想</view>
-        <view class="btn-danger-full" bindtap="onConfirmDeleteAccount">确认申请注销</view>
+
+      <scroll-view scroll-y class="sheet-scroll">
+        <view class="warn-card">
+          <view>1. 名下绑定的全部宠物名片（七喜、糯米等）将被清空；</view>
+          <view>2. 社区动态、点赞评论及私聊记录将无法恢复；</view>
+          <view>3. 提交后进入 7 天冷静期，期间可随时撤销。</view>
+        </view>
+        <input class="warm-input" style="margin:20rpx 0;" placeholder="请输入「确认注销」四个字" cursor-spacing="120" value="{{deleteConfirmWord}}" bindinput="onDeleteWordInput" />
+      </scroll-view>
+
+      <view class="sheet-foot">
+        <view class="two-col-inputs">
+          <view class="btn-warm-ghost" style="height:82rpx;" bindtap="onCloseSheets">再想想</view>
+          <view class="btn-danger-full" bindtap="onConfirmDeleteAccount">确认申请注销</view>
+        </view>
       </view>
     </view>
   </view>

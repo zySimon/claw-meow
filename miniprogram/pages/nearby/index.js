@@ -65,10 +65,16 @@ Page({
   onUnload() {
     app.unsubscribe(this._syncFn);
     this.stopLiveTracking();
+    app.setTabBarHidden(this, false);
+  },
+
+  onHide() {
+    app.setTabBarHidden(this, false);
   },
 
   onShow() {
     app.syncTabBar(this, 1);
+    app.setTabBarHidden(this, Boolean(this.data.walkSheet && this.data.walkSheet.visible));
     const focusId = app.globalData.focusNearbyPetId || '';
     const autoInvite = Boolean(app.globalData.autoOpenWalkInvite);
     app.globalData.focusNearbyPetId = '';
@@ -403,6 +409,7 @@ Page({
     const activePet = app.getActivePet();
     if (!target) return;
 
+    app.setTabBarHidden(this, true);
     this.setData({
       walkSheet: {
         visible: true,
@@ -417,6 +424,7 @@ Page({
   },
 
   onCloseWalkSheet() {
+    app.setTabBarHidden(this, false);
     this.setData({ 'walkSheet.visible': false });
   },
 
@@ -541,6 +549,7 @@ Page({
 
   onGoToChatFromWalk() {
     const sr = this.data.walkSheet.sentResult;
+    app.setTabBarHidden(this, false);
     this.setData({ 'walkSheet.visible': false });
     if (sr && sr.convId) {
       wx.navigateTo({ url: `/pages/chat/index?convId=${sr.convId}` });

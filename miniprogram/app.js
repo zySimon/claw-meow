@@ -248,6 +248,15 @@ App({
     }
   },
 
+  setTabBarHidden(pageInstance, hidden) {
+    if (pageInstance && typeof pageInstance.getTabBar === 'function') {
+      const tb = pageInstance.getTabBar();
+      if (tb) {
+        tb.setData({ hidden: Boolean(hidden) });
+      }
+    }
+  },
+
   async switchActivePet(petId) {
     const store = this.getStore();
     const pet = this.getPetById(petId);

@@ -142,7 +142,7 @@
   </scroll-view>
 
   <!-- UX 流程 2：「约个遛弯」轻量邀请卡片抽屉 -->
-  <view wx:if="{{walkSheet.visible}}" class="sheet-mask" bindtap="onCloseWalkSheet">
+  <view wx:if="{{walkSheet.visible}}" class="sheet-mask" bindtap="onCloseWalkSheet" catchtouchmove="noop">
     <view class="sheet-panel" catchtap="noop">
       <view class="sheet-bar"></view>
 
@@ -159,44 +159,48 @@
           <view class="sheet-close-btn" bindtap="onCloseWalkSheet">✕</view>
         </view>
 
-        <view class="form-sec">
-          <view class="form-lbl">1. 选择我家出场毛孩子</view>
-          <view class="chip-row">
-            <view wx:for="{{myPets}}" wx:key="id"
-                  class="opt-pill {{walkSheet.myPetId === item.id ? 'is-selected' : ''}}"
-                  data-pet-id="{{item.id}}" bindtap="onPickWalkMyPet">
-              🐾 {{item.name}}
+        <scroll-view scroll-y class="sheet-scroll">
+          <view class="form-sec">
+            <view class="form-lbl">1. 选择我家出场毛孩子</view>
+            <view class="chip-row">
+              <view wx:for="{{myPets}}" wx:key="id"
+                    class="opt-pill {{walkSheet.myPetId === item.id ? 'is-selected' : ''}}"
+                    data-pet-id="{{item.id}}" bindtap="onPickWalkMyPet">
+                🐾 {{item.name}}
+              </view>
             </view>
           </view>
-        </view>
 
-        <view class="form-sec">
-          <view class="form-lbl">2. 选择约遛时间</view>
-          <view class="chip-row">
-            <view wx:for="{{timeOptions}}" wx:key="*this"
-                  class="opt-pill {{walkSheet.walkTime === item ? 'is-selected' : ''}}"
-                  data-time="{{item}}" bindtap="onPickWalkTime">
-              {{item}}
+          <view class="form-sec">
+            <view class="form-lbl">2. 选择约遛时间</view>
+            <view class="chip-row">
+              <view wx:for="{{timeOptions}}" wx:key="*this"
+                    class="opt-pill {{walkSheet.walkTime === item ? 'is-selected' : ''}}"
+                    data-time="{{item}}" bindtap="onPickWalkTime">
+                {{item}}
+              </view>
             </view>
           </view>
-        </view>
 
-        <view class="form-sec">
-          <view class="form-lbl">3. 选择公园草坪地点</view>
-          <view wx:for="{{parks}}" wx:key="id"
-                class="park-row {{walkSheet.walkPark === item.name ? 'is-selected' : ''}}"
-                data-park="{{item.name}}" bindtap="onPickWalkPark">
-            <text>📍 {{item.name}}（{{item.tag}}）</text>
-            <text class="t-muted">{{item.distance}}</text>
+          <view class="form-sec">
+            <view class="form-lbl">3. 选择公园草坪地点</view>
+            <view wx:for="{{parks}}" wx:key="id"
+                  class="park-row {{walkSheet.walkPark === item.name ? 'is-selected' : ''}}"
+                  data-park="{{item.name}}" bindtap="onPickWalkPark">
+              <text>📍 {{item.name}}（{{item.tag}}）</text>
+              <text class="t-muted">{{item.distance}}</text>
+            </view>
           </view>
-        </view>
 
-        <view class="form-sec">
-          <view class="form-lbl">4. 暖心附言</view>
-          <textarea class="warm-textarea" value="{{walkSheet.note}}" bindinput="onWalkNoteInput" />
-        </view>
+          <view class="form-sec">
+            <view class="form-lbl">4. 暖心附言</view>
+            <textarea class="warm-textarea" cursor-spacing="120" value="{{walkSheet.note}}" bindinput="onWalkNoteInput" />
+          </view>
+        </scroll-view>
 
-        <view class="btn-primary" bindtap="onSubmitWalkInvite">🐾 发送约遛卡片（并订阅微信通知）</view>
+        <view class="sheet-foot">
+          <view class="btn-primary" bindtap="onSubmitWalkInvite">🐾 发送约遛卡片（并订阅微信通知）</view>
+        </view>
       </block>
 
       <!-- 发送成功后的 UX 接受/婉拒双分支闭环体验 -->
@@ -220,9 +224,11 @@
           </view>
         </view>
 
-        <view class="sent-actions">
-          <view class="btn-warm-ghost" style="flex:1;height:82rpx;" bindtap="onGoToChatFromWalk">进入私聊查看</view>
-          <view class="btn-primary" style="flex:1;height:82rpx;" bindtap="onCloseWalkSheet">完成</view>
+        <view class="sheet-foot">
+          <view class="sent-actions">
+            <view class="btn-warm-ghost" style="flex:1;height:82rpx;" bindtap="onGoToChatFromWalk">进入私聊查看</view>
+            <view class="btn-primary" style="flex:1;height:82rpx;" bindtap="onCloseWalkSheet">完成</view>
+          </view>
         </view>
       </block>
     </view>

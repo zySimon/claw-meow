@@ -1,7 +1,8 @@
 Component({
   data: {
     selected: 0,
-    unread: 0
+    unread: 0,
+    hidden: false
   },
 
   methods: {
