@@ -17,11 +17,15 @@ import hashlib
 import json
 import math
 import os
+import random
 import sqlite3
 import threading
 import time
+import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+
+import storage
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -246,6 +250,7 @@ CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,
     is_group INTEGER DEFAULT 0,
     team_id TEXT DEFAULT '',
+    owner_user_id TEXT DEFAULT 'u_me',
     target_pet_id TEXT DEFAULT '',
     target_user_id TEXT DEFAULT '',
     title TEXT NOT NULL,
@@ -545,35 +550,35 @@ def seed_initial_data(conn: sqlite3.Connection) -> None:
 
     # 5. Conversations & Messages
     conversations = [
-        ("conv_qixi_friend", 0, "", "pet_oreo", "u_oreo", "金毛搭子·奥利奥", "male",
+        ("conv_qixi_friend", 0, "", "u_me", "pet_oreo", "u_oreo", "金毛搭子·奥利奥", "male",
          "./assets/images/golden_park.jpg", 1, "2小时前", "📅 约遛待确认：周六 14:00 骆岗公园草坪", 10),
-        ("conv_naicha", 0, "", "pet_naicha", "u_naicha", "猫咪奶茶", "female",
+        ("conv_naicha", 0, "", "u_me", "pet_naicha", "u_naicha", "猫咪奶茶", "female",
          "./assets/images/british_cat.jpg", 0, "昨天", "", 20),
-        ("conv_lucky", 0, "", "pet_lucky", "u_lucky", "柯基Lucky", "male",
+        ("conv_lucky", 0, "", "u_me", "pet_lucky", "u_lucky", "柯基Lucky", "male",
          "./assets/images/corgi_walk.jpg", 0, "星期四", "📅 已达成约遛：天鹅湖公园南草坪", 30),
-        ("conv_team_swanlake", 1, "wt_swanlake", "", "", "🚩 天鹅湖周六遛狗局 (5/8)", "",
+        ("conv_team_swanlake", 1, "wt_swanlake", "", "", "", "🚩 天鹅湖周六遛狗局 (5/8)", "",
          "./assets/images/corgi_walk.jpg", 0, "刚刚", "📍 集合点：12月12日 周六 15:00 天鹅湖公园南草坪", 40),
     ]
-    conn.executemany("INSERT INTO conversations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", conversations)
+    conn.executemany("INSERT INTO conversations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", conversations)
 
     messages = [
-        ("im_1", "conv_qixi_friend", "pet_oreo", "pet_qixi", "them", "奥利奥", "", "walk_invite",
+        ("im_1", "conv_qixi_friend", "u_oreo", "u_me", "them", "奥利奥", "", "walk_invite",
          "七喜哥哥！周六下午骆岗大草坪奔跑会一起组队出发呀？",
          json.dumps({"walkTime": "周六 14:00", "walkLocation": "合肥·骆岗公园锦绣草坪", "note": "七喜哥哥！周六下午骆岗大草坪奔跑会一起组队出发呀？"}, ensure_ascii=False),
          "pending", 0, "14:18"),
-        ("im_2", "conv_qixi_friend", "pet_oreo", "pet_qixi", "them", "奥利奥", "", "text",
+        ("im_2", "conv_qixi_friend", "u_oreo", "u_me", "them", "奥利奥", "", "text",
          "哈哈好呀，周末骆岗公园见！", "{}", "", 0, "2小时前"),
-        ("im_3", "conv_naicha", "pet_nuomi", "pet_naicha", "me", "糯米", "糯米", "text",
+        ("im_3", "conv_naicha", "u_me", "u_naicha", "me", "糯米", "糯米", "text",
          "奶茶毛色也太油亮了吧！平时主食冻干喂哪一款呀？", "{}", "", 1, "昨天 16:10"),
-        ("im_4", "conv_naicha", "pet_naicha", "pet_nuomi", "them", "猫咪奶茶", "", "text",
+        ("im_4", "conv_naicha", "u_naicha", "u_me", "them", "猫咪奶茶", "", "text",
          "它平时吃这个牌子的猫粮吗？我们可以周末带猫条在绿轴换着试吃~", "{}", "", 1, "昨天 16:24"),
-        ("im_5", "conv_lucky", "pet_lucky", "pet_qixi", "them", "柯基Lucky", "", "location",
+        ("im_5", "conv_lucky", "u_lucky", "u_me", "them", "柯基Lucky", "", "location",
          "合肥·天鹅湖公园南草坪东侧树荫",
          json.dumps({"locationName": "合肥·天鹅湖公园南草坪东侧树荫", "distance": "距你约 280m"}, ensure_ascii=False),
          "", 1, "星期四 17:20"),
-        ("im_6", "conv_lucky", "pet_lucky", "pet_qixi", "them", "柯基Lucky", "", "text",
+        ("im_6", "conv_lucky", "u_lucky", "u_me", "them", "柯基Lucky", "", "text",
          "收到，等下见！", "{}", "", 1, "星期四 17:22"),
-        ("im_g1", "conv_team_swanlake", "pet_lucky", "team", "them", "队长·柯基Lucky", "", "text",
+        ("im_g1", "conv_team_swanlake", "u_lucky", "team", "them", "队长·柯基Lucky", "", "text",
          "欢迎各位毛孩子家长！周六下午气温 16℃ 大晴天，记得系好牵引绳带好水碗哦🐾", "{}", "", 1, "10:30"),
     ]
     conn.executemany("INSERT INTO messages VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", messages)
@@ -613,6 +618,10 @@ def init_db(force_reset: bool = False) -> None:
                 for t in tables:
                     conn.execute(f"DROP TABLE IF EXISTS {t};")
             conn.executescript(SCHEMA_SQL)
+            # 兼容已有旧版 SQLite 数据库：检查并补齐 conversations.owner_user_id
+            cols = [r["name"] for r in conn.execute("PRAGMA table_info(conversations)").fetchall()]
+            if "owner_user_id" not in cols:
+                conn.execute("ALTER TABLE conversations ADD COLUMN owner_user_id TEXT DEFAULT 'u_me'")
             cur = conn.execute("SELECT COUNT(*) AS cnt FROM users")
             if cur.fetchone()["cnt"] == 0:
                 seed_initial_data(conn)
@@ -633,8 +642,56 @@ def get_db_stats() -> Dict[str, Any]:
             "engine": f"SQLite {sqlite3.sqlite_version} (WAL)",
             "dbPath": DB_PATH,
             "dbSizeKb": db_size_kb,
+            "uploadsCount": storage.count_uploaded_files(),
             "counts": counts,
         }
+    finally:
+        conn.close()
+
+
+def get_user_summary(user_id: str) -> Optional[Dict[str, Any]]:
+    conn = get_conn()
+    try:
+        u = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not u:
+            return None
+        pet_count = conn.execute("SELECT COUNT(*) AS c FROM pets WHERE user_id = ?", (user_id,)).fetchone()["c"]
+        return {
+            "id": u["id"],
+            "openid": u["openid"],
+            "nickname": u["nickname"],
+            "displayId": u["display_id"],
+            "avatar": u["avatar"],
+            "city": u["city"],
+            "activePetId": u["active_pet_id"],
+            "petCount": pet_count,
+            "isDeleted": bool(u["is_deleted"]),
+        }
+    finally:
+        conn.close()
+
+
+def find_or_create_user_by_openid(openid: str, nickname: Optional[str] = None) -> Tuple[Dict[str, Any], bool]:
+    """根据微信 openid 查找或自动注册新用户，返回 (user_summary, is_new_user)"""
+    conn = get_conn()
+    try:
+        u = conn.execute("SELECT * FROM users WHERE openid = ?", (openid,)).fetchone()
+        if u:
+            uid = u["id"]
+            is_new = False
+        else:
+            uid = f"u_{uuid.uuid4().hex[:8]}"
+            display_id = str(random.randint(100000000, 999999999))
+            nick = (nickname or "").strip() or f"新宠友{display_id[-4:]}"
+            ts = now_str()
+            conn.execute(
+                """INSERT INTO users VALUES (?,?,?,?,?,?,?,0,0,'0','',1,1,1,1,1,'','warm','',0,?)""",
+                (uid, openid, "", nick, display_id, OWNER_SVG_AVATAR, "合肥", ts),
+            )
+            conn.commit()
+            is_new = True
+        summary = get_user_summary(uid)
+        return summary or {"id": uid, "openid": openid, "petCount": 0}, is_new
     finally:
         conn.close()
 
@@ -823,13 +880,24 @@ def fetch_bootstrap(current_user_id: str = "u_me") -> Dict[str, Any]:
             for g in conn.execute("SELECT * FROM interest_groups").fetchall()
         ]
 
-        # 会话与消息
+        # 会话与消息（支持双向视角自动反转与多用户隔离）
+        my_pet_ids = {p["id"] for p in pets if p["user_id"] == current_user_id}
+        pets_by_user: Dict[str, List[Dict[str, Any]]] = {}
+        for p in pets:
+            pets_by_user.setdefault(p["user_id"], []).append(p)
+        users_by_id = {u["id"]: u for u in users}
+
         msgs_by_conv: Dict[str, List[Dict[str, Any]]] = {}
         for m in conn.execute("SELECT * FROM messages ORDER BY rowid ASC").fetchall():
             extra = json.loads(m["extra_json"] or "{}")
+            is_sender_me = (
+                m["sender_id"] == current_user_id
+                or m["sender_id"] in my_pet_ids
+                or (m["sender_role"] == "me" and current_user_id == "u_me" and m["sender_id"] == "me")
+            )
             msg_obj = {
                 "id": m["id"],
-                "sender": m["sender_role"],
+                "sender": "me" if is_sender_me else "them",
                 "senderName": m["sender_name"],
                 "myPetName": m["my_pet_name"],
                 "msg_type": m["msg_type"],
@@ -843,15 +911,45 @@ def fetch_bootstrap(current_user_id: str = "u_me") -> Dict[str, Any]:
 
         conversations = []
         for conv in conn.execute("SELECT * FROM conversations ORDER BY sort_order ASC, rowid DESC").fetchall():
+            is_group = bool(conv["is_group"])
+            owner_uid = conv["owner_user_id"] or "u_me"
+            target_uid = conv["target_user_id"] or ""
+
+            if not is_group and current_user_id not in (owner_uid, target_uid):
+                continue
+
+            title = conv["title"]
+            avatar = conv["avatar"]
+            gender = conv["gender"]
+            view_target_uid = target_uid
+            view_target_pet_id = conv["target_pet_id"]
+
+            # 若当前登录用户是被邀约方（target_user_id），视角自动反转为对方（owner_user_id）
+            if not is_group and current_user_id == target_uid and owner_uid != current_user_id:
+                peer_user = users_by_id.get(owner_uid)
+                peer_pets = pets_by_user.get(owner_uid) or []
+                peer_pet = peer_pets[0] if peer_pets else None
+                view_target_uid = owner_uid
+                if peer_pet:
+                    title = peer_pet["name"]
+                    avatar = peer_pet["avatar"]
+                    gender = peer_pet["gender"]
+                    view_target_pet_id = peer_pet["id"]
+                elif peer_user:
+                    title = peer_user["nickname"]
+                    avatar = peer_user["avatar"]
+                    gender = ""
+                    view_target_pet_id = ""
+
             conversations.append({
                 "id": conv["id"],
-                "isGroup": bool(conv["is_group"]),
+                "isGroup": is_group,
                 "teamId": conv["team_id"],
-                "targetPetId": conv["target_pet_id"],
-                "targetUserId": conv["target_user_id"],
-                "title": conv["title"],
-                "gender": conv["gender"],
-                "avatar": conv["avatar"],
+                "targetPetId": view_target_pet_id,
+                "targetUserId": view_target_uid,
+                "title": title,
+                "gender": gender,
+                "avatar": avatar,
                 "unreadCount": conv["unread_count"],
                 "updatedText": conv["updated_text"],
                 "scheduleBanner": conv["schedule_banner"],
@@ -934,6 +1032,7 @@ def fetch_bootstrap(current_user_id: str = "u_me") -> Dict[str, Any]:
             }
 
         return {
+            "currentUser": get_user_summary(current_user_id),
             "preferences": preferences,
             "users": users,
             "pets": pets,
@@ -1168,7 +1267,7 @@ def add_post_comment(post_id: str, data: Dict[str, Any]) -> Tuple[Optional[Dict[
         conn.close()
 
 
-def create_walk_invite(data: Dict[str, Any]) -> Dict[str, Any]:
+def create_walk_invite(sender_user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
     target_pet_id = data["target_pet_id"]
     my_pet_id = data["my_pet_id"]
     walk_time = data.get("walk_time") or "今天 17:30"
@@ -1179,30 +1278,36 @@ def create_walk_invite(data: Dict[str, Any]) -> Dict[str, Any]:
     try:
         target_pet = conn.execute("SELECT * FROM pets WHERE id = ?", (target_pet_id,)).fetchone()
         my_pet = conn.execute("SELECT * FROM pets WHERE id = ?", (my_pet_id,)).fetchone()
+        target_uid = target_pet["user_id"] if target_pet else ""
+
         conv = conn.execute(
-            "SELECT * FROM conversations WHERE is_group = 0 AND target_pet_id = ?",
-            (target_pet_id,),
+            """SELECT * FROM conversations
+               WHERE is_group = 0
+                 AND ((owner_user_id = ? AND target_user_id = ?)
+                   OR (owner_user_id = ? AND target_user_id = ?))""",
+            (sender_user_id, target_uid, target_uid, sender_user_id),
         ).fetchone()
 
         if conv:
             conv_id = conv["id"]
         else:
-            conv_id = f"conv_{target_pet_id}"
+            conv_id = f"conv_{sender_user_id}_{target_pet_id}"
             conn.execute(
-                """INSERT INTO conversations VALUES (?,0,'',?,?,?,?,?,1,'刚刚','',5)""",
+                """INSERT INTO conversations VALUES (?,0,'',?,?,?,?,?,?,1,'刚刚','',5)""",
                 (
-                    conv_id, target_pet_id, target_pet["user_id"],
+                    conv_id, sender_user_id, target_pet_id, target_uid,
                     target_pet["name"], target_pet["gender"], target_pet["avatar"],
                 ),
             )
 
         msg_id = data.get("msg_id") or f"im_walk_{int(time.time() * 1000)}"
         extra = {"walkTime": walk_time, "walkLocation": walk_location, "note": note}
+        my_pet_name = my_pet["name"] if my_pet else "毛孩子"
         conn.execute(
             """INSERT INTO messages VALUES (?,?,?,?,?,?,?,'walk_invite',?,?, 'pending', 0, ?)""",
             (
-                msg_id, conv_id, my_pet_id, target_pet_id,
-                "me", my_pet["name"], my_pet["name"],
+                msg_id, conv_id, sender_user_id, target_uid,
+                "me", my_pet_name, my_pet_name,
                 note, json.dumps(extra, ensure_ascii=False), short_time_str(),
             ),
         )
@@ -1216,7 +1321,7 @@ def create_walk_invite(data: Dict[str, Any]) -> Dict[str, Any]:
         conn.close()
 
 
-def decide_walk_invite(conv_id: str, msg_id: str, reply: str, active_pet_name: str) -> None:
+def decide_walk_invite(conv_id: str, msg_id: str, reply: str, actor_user_id: str, active_pet_name: str) -> None:
     assert reply in ("accepted", "declined")
     conn = get_conn()
     try:
@@ -1234,9 +1339,9 @@ def decide_walk_invite(conv_id: str, msg_id: str, reply: str, active_pet_name: s
             )
             sys_msg_id = f"im_sys_{int(time.time() * 1000)}"
             conn.execute(
-                """INSERT INTO messages VALUES (?,?, 'me', 'them', 'me', ?, ?, 'text', ?, '{}', '', 1, '刚刚')""",
+                """INSERT INTO messages VALUES (?,?, ?, 'them', 'me', ?, ?, 'text', ?, '{}', '', 1, '刚刚')""",
                 (
-                    sys_msg_id, conv_id, active_pet_name, active_pet_name,
+                    sys_msg_id, conv_id, actor_user_id, active_pet_name, active_pet_name,
                     "太棒啦！我已点击「接受」，日程提醒已建好，到时候带牵引绳和小零食草坪见🐾",
                 ),
             )
@@ -1245,9 +1350,10 @@ def decide_walk_invite(conv_id: str, msg_id: str, reply: str, active_pet_name: s
         conn.close()
 
 
-def append_chat_message(conv_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
+def append_chat_message(conv_id: str, actor_user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
     msg_id = data.get("id") or f"im_{int(time.time() * 1000)}"
     sender_role = data.get("sender") or "me"
+    sender_id = "bot_reply" if sender_role == "them" else actor_user_id
     sender_name = data.get("senderName") or ""
     my_pet_name = data.get("myPetName") or ""
     msg_type = data.get("msg_type") or "text"
@@ -1257,9 +1363,9 @@ def append_chat_message(conv_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
     conn = get_conn()
     try:
         conn.execute(
-            """INSERT INTO messages VALUES (?,?, 'me', 'them', ?, ?, ?, ?, ?, ?, '', 1, ?)""",
+            """INSERT INTO messages VALUES (?,?, ?, 'them', ?, ?, ?, ?, ?, ?, '', 1, ?)""",
             (
-                msg_id, conv_id, sender_role, sender_name, my_pet_name,
+                msg_id, conv_id, sender_id, sender_role, sender_name, my_pet_name,
                 msg_type, content, json.dumps(extra, ensure_ascii=False), short_time_str(),
             ),
         )
@@ -1329,7 +1435,7 @@ def join_interest_group(group_id: str, active_pet_name: str) -> Dict[str, Any]:
         conv = conn.execute("SELECT id FROM conversations WHERE id = ?", (conv_id,)).fetchone()
         if not conv:
             conn.execute(
-                """INSERT INTO conversations VALUES (?,1,'','','',?,'',?,0,'刚刚',?,15)""",
+                """INSERT INTO conversations VALUES (?,1,'','','','',?,'',?,0,'刚刚',?,15)""",
                 (conv_id, f"🐾 {grp['name']}", grp["avatar"], f"🔥 今日群话题：{grp['hot_topic']}"),
             )
             conn.execute(
@@ -1383,7 +1489,7 @@ def create_walk_team(user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
             ),
         )
         conn.execute(
-            """INSERT INTO conversations VALUES (?,1,?,'','',?,'',?,0,'刚刚',?,8)""",
+            """INSERT INTO conversations VALUES (?,1,?,'','','',?,'',?,0,'刚刚',?,8)""",
             (conv_id, team_id, f"🚩 {title}", captain_avatar, f"📍 {start_time} · {park}"),
         )
         conn.execute(

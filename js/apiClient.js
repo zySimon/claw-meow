@@ -1,10 +1,28 @@
 /* ==========================================================================
-   爪友圈 (PawCircle) — 前端 REST API 客户端与 SQLite 状态同步层
-   当通过 app.py 访问时自动启用全量 SQLite 实时持久化；file:// 离线打开时平滑回退内存模式
+   爪友圈 (PawCircle) — 前端 REST API 客户端与 JWT + SQLite 状态同步层
+   当通过 app.py 访问时自动获取 JWT 并启用全量 SQLite 实时持久化；file:// 离线打开时平滑回退内存模式
    ========================================================================== */
 
 (function () {
   const isHttpOrigin = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+  const TOKEN_KEY = 'zyq_jwt_token';
+
+  function getToken() {
+    try {
+      return window.localStorage ? window.localStorage.getItem(TOKEN_KEY) || '' : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function setToken(tok) {
+    try {
+      if (window.localStorage) {
+        if (tok) window.localStorage.setItem(TOKEN_KEY, tok);
+        else window.localStorage.removeItem(TOKEN_KEY);
+      }
+    } catch (e) {}
+  }
 
   function applyBootstrapData(data) {
     if (!data) return;
@@ -19,6 +37,9 @@
     ZYQStore.blacklist = data.blacklist || ZYQStore.blacklist;
     ZYQStore.reports = data.reports || ZYQStore.reports;
 
+    if (data.currentUser && data.currentUser.id) {
+      ZYQStore.state.currentUserId = data.currentUser.id;
+    }
     if (data.preferences) {
       Object.assign(ZYQStore.state, data.preferences);
     }
@@ -28,19 +49,43 @@
     ZYQStore.state.backendOnline = true;
   }
 
-  async function request(method, url, body) {
+  async function ensureDevToken(account) {
+    try {
+      const res = await fetch('/api/auth/dev-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account: account || 'u_me' })
+      });
+      const json = await res.json();
+      if (json && json.ok && json.token) {
+        setToken(json.token);
+        return json.token;
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  async function request(method, url, body, _retried) {
     if (!isHttpOrigin) {
       return { ok: false, offline: true };
     }
     try {
-      const opts = {
-        method,
-        headers: { 'Content-Type': 'application/json' }
-      };
+      const headers = { 'Content-Type': 'application/json' };
+      const tok = getToken();
+      if (tok) {
+        headers.Authorization = 'Bearer ' + tok;
+      }
+      const opts = { method, headers };
       if (body !== undefined) {
         opts.body = JSON.stringify(body);
       }
       const res = await fetch(url, opts);
+      if (res.status === 401 && !_retried && url.indexOf('/api/auth/') !== 0) {
+        const fresh = await ensureDevToken('u_me');
+        if (fresh) {
+          return request(method, url, body, true);
+        }
+      }
       const json = await res.json();
       if (json && json.dbStats) {
         ZYQStore.state.dbStats = json.dbStats;
@@ -56,6 +101,8 @@
   }
 
   window.ZYQApi = {
+    getToken,
+    setToken,
     applyBootstrapData,
     request,
 
@@ -63,6 +110,9 @@
       if (!isHttpOrigin) {
         ZYQStore.state.backendOnline = false;
         return false;
+      }
+      if (!getToken()) {
+        await ensureDevToken('u_me');
       }
       const res = await request('GET', '/api/bootstrap');
       if (res && res.ok && res.data) {
@@ -174,8 +224,9 @@
 
     async resetDemoDb() {
       const res = await request('POST', '/api/admin/reset-demo');
-      if (res && res.ok && res.data) {
-        applyBootstrapData(res.data);
+      if (res && res.ok) {
+        if (res.token) setToken(res.token);
+        if (res.data) applyBootstrapData(res.data);
       }
       return res;
     }

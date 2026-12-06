@@ -1,18 +1,23 @@
 /* ==========================================================================
-   爪友圈微信小程序 — 全局 App 实例与双身份状态中心
+   爪友圈微信小程序 — 全局 App 实例、微信 code2Session 登录与双身份状态中心
    ========================================================================== */
 
 const { createInitialSeed } = require('./utils/mockSeed');
 const api = require('./utils/api');
 
 const STORAGE_KEY = 'zyq_mp_store_v1';
+const AGREEMENT_KEY = 'zyq_legal_agreed_v1';
 const BANNED_WORDS = ['代购微商', '赌博', '违禁', '虐待', '假药', '色情', '诈骗'];
 
 App({
   globalData: {
     currentUserId: 'u_me',
     wxLoginCode: '',
+    authMode: 'offline',
+    hasAgreedLegal: false,
+    guestMode: false,
     backendOnline: false,
+    pendingOpenOnboard: false,
     store: null,
     parks: [
       { id: 'park_1', name: '天鹅湖公园南草坪', tag: '视野开阔 · 饮水点近', distance: '320m', lat: 31.8162, lng: 117.2234 },
@@ -26,27 +31,100 @@ App({
   _listeners: [],
 
   onLaunch() {
-    // 1. 先加载本地缓存或初始种子数据，确保首屏零等待渲染
+    // 1. 注册微信官方隐私授权回调钩子（适配最新隐私合规规范）
+    if (wx.onNeedPrivacyAuthorization) {
+      wx.onNeedPrivacyAuthorization((resolve) => {
+        if (this.globalData.hasAgreedLegal) {
+          resolve({ event: 'agree', buttonId: 'agree-btn' });
+        } else {
+          this._privacyResolve = resolve;
+        }
+      });
+    }
+
+    // 2. 加载本地缓存或初始种子数据，确保首屏零等待渲染
     const cached = wx.getStorageSync(STORAGE_KEY);
     this.globalData.store = cached && cached.pets ? cached : createInitialSeed();
+    this.globalData.hasAgreedLegal = Boolean(wx.getStorageSync(AGREEMENT_KEY));
 
-    // 2. 调用微信官方登录获取临时登录凭证 code
-    wx.login({
-      success: (res) => {
-        if (res.code) {
-          this.globalData.wxLoginCode = res.code;
-        }
-      }
+    // 3. 若用户已阅读并同意协议，自动执行微信登录换取 JWT 并同步数据
+    if (this.globalData.hasAgreedLegal) {
+      this.loginWithWeChat();
+    }
+  },
+
+  agreeLegal() {
+    this.globalData.hasAgreedLegal = true;
+    this.globalData.guestMode = false;
+    try {
+      wx.setStorageSync(AGREEMENT_KEY, true);
+    } catch (e) {}
+    if (this._privacyResolve) {
+      try {
+        this._privacyResolve({ event: 'agree', buttonId: 'agree-btn' });
+      } catch (e) {}
+      this._privacyResolve = null;
+    }
+  },
+
+  getWxCode() {
+    return new Promise((resolve) => {
+      wx.login({
+        success: (res) => {
+          const code = (res && res.code) || '';
+          this.globalData.wxLoginCode = code;
+          resolve(code);
+        },
+        fail: () => resolve('')
+      });
     });
+  },
 
-    // 3. 异步同步本机 Python + SQLite 全栈后端最新数据
-    this.bootstrapFromBackend();
+  /**
+   * 微信 code2Session 登录并换取 HS256 JWT
+   * @param {string} devAccount 本地多账号测试切换参数（'u_me' | 'u_lucky' | 'u_naicha' | 'new'）
+   */
+  async loginWithWeChat(devAccount) {
+    const code = await this.getWxCode();
+    const payload = { code };
+    if (devAccount) {
+      payload.devAccount = devAccount;
+    }
+
+    const res = await api.request('POST', '/api/auth/wx-login', payload);
+    if (res && res.ok && res.token && res.user) {
+      api.setToken(res.token);
+      this.globalData.currentUserId = res.user.id;
+      this.globalData.authMode = res.authMode || 'dev_local';
+      this.globalData.backendOnline = true;
+      await this.bootstrapFromBackend();
+      if (res.isNewUser || Number(res.user.petCount || 0) === 0) {
+        this.globalData.pendingOpenOnboard = true;
+      }
+      this.notifyListeners();
+      return { ok: true, user: res.user, isNewUser: Boolean(res.isNewUser) };
+    }
+
+    this.globalData.backendOnline = false;
+    this.globalData.authMode = 'offline';
+    return { ok: false, offline: true };
   },
 
   async bootstrapFromBackend() {
+    if (!api.getToken()) {
+      return false;
+    }
     const res = await api.request('GET', '/api/bootstrap');
+    if (res && res.httpStatus === 401) {
+      api.clearToken();
+      return false;
+    }
     if (res && res.ok && res.data) {
-      this.globalData.store = api.normalizeServerBootstrap(res.data);
+      const normalized = api.normalizeServerBootstrap(res.data);
+      this.globalData.store = normalized;
+      if (normalized.currentUser && normalized.currentUser.id) {
+        this.globalData.currentUserId = normalized.currentUser.id;
+      }
       this.globalData.backendOnline = true;
       this.persistLocal();
       this.notifyListeners();
@@ -88,10 +166,13 @@ App({
   async resetAllData() {
     const res = await api.request('POST', '/api/admin/reset-demo');
     if (res && res.ok && res.data) {
+      if (res.token) api.setToken(res.token);
       this.globalData.store = api.normalizeServerBootstrap(res.data);
+      this.globalData.currentUserId = 'u_me';
       this.globalData.backendOnline = true;
     } else {
       this.globalData.store = createInitialSeed();
+      this.globalData.currentUserId = 'u_me';
     }
     this.persistLocal();
     this.notifyListeners();
@@ -110,8 +191,19 @@ App({
   getActivePet() {
     const store = this.getStore();
     const myPets = this.getMyPets();
+    if (!myPets.length) {
+      return {
+        id: '',
+        name: '未建档毛孩',
+        breed: '待创建档案',
+        gender: 'male',
+        ageText: '点击建档',
+        avatar: '/assets/icons/owner_avatar.png',
+        isPlaceholder: true
+      };
+    }
     const activeId = store.preferences && store.preferences.activePetId;
-    return myPets.find((p) => p.id === activeId) || myPets[0] || store.pets[0];
+    return myPets.find((p) => p.id === activeId) || myPets[0];
   },
 
   getPetById(petId) {

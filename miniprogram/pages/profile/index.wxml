@@ -139,6 +139,49 @@
           </view>
         </view>
 
+        <view class="sec-caption" style="margin-top:26rpx;">协议与隐私文档</view>
+        <view class="zyq-card set-group">
+          <view class="set-row" data-type="terms" bindtap="onOpenLegalDoc">
+            <view>
+              <view class="set-title">📄 《爪友圈用户服务协议》</view>
+              <view class="t-muted">文明养宠规范、社区内容准则与服务条款</view>
+            </view>
+            <text class="t-muted">›</text>
+          </view>
+          <view class="set-row" data-type="privacy" bindtap="onOpenLegalDoc">
+            <view>
+              <view class="set-title">🔒 《爪友圈隐私保护指引》</view>
+              <view class="t-muted">200m–500m 模糊偏移说明与权限用途声明</view>
+            </view>
+            <text class="t-muted">›</text>
+          </view>
+        </view>
+
+        <view class="sec-caption" style="margin-top:26rpx;">开发者多账号联调切换（JWT 真实鉴权）</view>
+        <view class="zyq-card set-group">
+          <view class="set-row" data-account="u_me" bindtap="onSwitchDevAccount">
+            <view>
+              <view class="set-title">👤 切换账号 A：爱宠主人（七喜/糯米）</view>
+              <view class="t-muted">当前账号 ID：{{me.id}}</view>
+            </view>
+            <text class="badge {{me.id === 'u_me' ? 'badge-safe' : 'badge-warm'}}">{{me.id === 'u_me' ? '当前' : '切换'}}</text>
+          </view>
+          <view class="set-row" data-account="u_lucky" bindtap="onSwitchDevAccount">
+            <view>
+              <view class="set-title">👤 切换账号 B：阿泽在遛弯（柯基Lucky）</view>
+              <view class="t-muted">可验证跨用户接收约遛卡与双向私聊</view>
+            </view>
+            <text class="badge {{me.id === 'u_lucky' ? 'badge-safe' : 'badge-warm'}}">{{me.id === 'u_lucky' ? '当前' : '切换'}}</text>
+          </view>
+          <view class="set-row" data-account="new" bindtap="onSwitchDevAccount">
+            <view>
+              <view class="set-title">🆕 模拟新用户冷启动（自动注册 + 30s建档）</view>
+              <view class="t-muted">签发全新 OpenID 与独立 JWT Token</view>
+            </view>
+            <text class="badge badge-warm">体验 ›</text>
+          </view>
+        </view>
+
         <view class="sec-caption" style="margin-top:26rpx;">数据调试与账号合规</view>
         <view class="zyq-card set-group">
           <view class="set-row" bindtap="onResetDemoData">

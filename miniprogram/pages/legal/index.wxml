@@ -1,0 +1,22 @@
+<view class="sub-page-wrap legal-page">
+  <view class="legal-tabs">
+    <view class="legal-tab {{docType === 'privacy' ? 'is-active' : ''}}" data-type="privacy" bindtap="onSwitchDoc">《隐私保护指引》</view>
+    <view class="legal-tab {{docType === 'terms' ? 'is-active' : ''}}" data-type="terms" bindtap="onSwitchDoc">《用户服务协议》</view>
+  </view>
+
+  <view class="zyq-card legal-card">
+    <view class="legal-head">
+      <view class="t-title">{{docTitle}}</view>
+      <view class="t-muted" style="margin-top:8rpx;">更新日期：2026年12月06日 · 生效日期：2026年12月06日</view>
+    </view>
+
+    <view wx:for="{{sections}}" wx:key="title" class="legal-sec">
+      <view class="legal-sec-title">{{item.title}}</view>
+      <view class="legal-sec-body">{{item.content}}</view>
+    </view>
+  </view>
+
+  <view class="legal-foot">
+    <view class="btn-primary" bindtap="onGoBack">我已了解并阅读，返回</view>
+  </view>
+</view>

@@ -19,7 +19,9 @@ Page({
     replyTarget: null,
     commentDraft: '',
     playingVideoId: '',
-    showPetSheet: false
+    showPetSheet: false,
+    showPrivacyGate: false,
+    privacyChecked: false
   },
 
   onLoad() {
@@ -33,7 +35,44 @@ Page({
 
   onShow() {
     app.syncTabBar(this, 0);
+    const shouldGate = !app.globalData.hasAgreedLegal && !app.globalData.guestMode;
+    this.setData({ showPrivacyGate: shouldGate });
     this.refreshView();
+  },
+
+  onTogglePrivacyAgree() {
+    this.setData({ privacyChecked: !this.data.privacyChecked });
+  },
+
+  onOpenLegalDoc(e) {
+    const t = e.currentTarget.dataset.type || 'privacy';
+    wx.navigateTo({ url: `/pages/legal/index?type=${t}` });
+  },
+
+  async onAgreeAndWxLogin() {
+    if (!this.data.privacyChecked) {
+      wx.showToast({ title: '请先勾选同意用户协议与隐私指引', icon: 'none' });
+      return;
+    }
+    app.agreeLegal();
+    wx.showLoading({ title: '微信登录中...' });
+    const res = await app.loginWithWeChat();
+    wx.hideLoading();
+    this.setData({ showPrivacyGate: false });
+    this.refreshView();
+    if (res && res.ok) {
+      wx.showToast({ title: `欢迎回来，${res.user.nickname} 🐾`, icon: 'none' });
+      if (app.globalData.pendingOpenOnboard) {
+        wx.switchTab({ url: '/pages/profile/index' });
+      }
+    } else {
+      wx.showToast({ title: '已进入本地离线模式', icon: 'none' });
+    }
+  },
+
+  onBrowseAsGuest() {
+    app.globalData.guestMode = true;
+    this.setData({ showPrivacyGate: false });
   },
 
   async onPullDownRefresh() {

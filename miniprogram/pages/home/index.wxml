@@ -36,17 +36,21 @@
         <view class="avatar-stack">
           <image wx:for="{{myPets}}" wx:key="id" src="{{item.avatar}}" mode="aspectFill"
                  class="stack-avatar {{item.id === activePet.id ? 'is-current' : ''}}" />
+          <image wx:if="{{myPets.length === 0}}" src="{{activePet.avatar}}" mode="aspectFill" class="stack-avatar is-current" />
         </view>
         <view class="identity-texts">
           <view class="identity-line1">
-            正在以 <text class="identity-pet">{{activePet.name}}</text>
-            <text class="{{activePet.gender === 'male' ? 'male-txt' : 'female-txt'}}">{{activePet.gender === 'male' ? '♂' : '♀'}}</text>
-            身份逛社区
+            <text wx:if="{{myPets.length === 0}}">还没有毛孩子名片，点此 30 秒建档</text>
+            <block wx:else>
+              正在以 <text class="identity-pet">{{activePet.name}}</text>
+              <text class="{{activePet.gender === 'male' ? 'male-txt' : 'female-txt'}}">{{activePet.gender === 'male' ? '♂' : '♀'}}</text>
+              身份逛社区
+            </block>
           </view>
-          <view class="t-muted">已绑 {{myPets.length}} 只毛孩子 · {{backendOnline ? '🟢 SQLite实时同步' : '本地持久化模式'}}</view>
+          <view class="t-muted">已绑 {{myPets.length}} 只毛孩子 · {{backendOnline ? '🟢 JWT+SQLite实时同步' : '本地持久化模式'}}</view>
         </view>
       </view>
-      <view class="switch-pill">⇄ 切换</view>
+      <view class="switch-pill">{{myPets.length === 0 ? '+ 建档' : '⇄ 切换'}}</view>
     </view>
 
     <!-- 活动社群 & 遛宠组队快捷金刚区 -->
@@ -234,6 +238,33 @@
       </view>
 
       <view class="dashed-add-btn" bindtap="onGoCreatePet">+ 添加新毛孩子档案（30秒极速建档）</view>
+    </view>
+  </view>
+
+  <!-- 合规门禁：首次登录《用户服务协议》与《隐私保护指引》勾选弹窗 -->
+  <view wx:if="{{showPrivacyGate}}" class="privacy-gate-mask">
+    <view class="zyq-card privacy-gate-card">
+      <view class="gate-paw-badge">🐾</view>
+      <view class="t-title" style="text-align:center;">欢迎来到爪友圈</view>
+      <view class="t-muted" style="text-align:center;margin-top:8rpx;">和毛孩子，遇见更大的世界</view>
+
+      <view class="gate-summary">
+        <view>• 为推荐同城宠友与草坪局，我们会申请位置权限，并强制执行 <text class="gate-hl">200m–500m 随机模糊偏移</text>，绝不暴露精确门牌。</view>
+        <view style="margin-top:10rpx;">• 相册/相机权限仅用于您主动上传宠物头像、晒萌宠动态或保存相亲海报。</view>
+      </view>
+
+      <view class="gate-check-row" bindtap="onTogglePrivacyAgree">
+        <view class="gate-checkbox {{privacyChecked ? 'is-checked' : ''}}">{{privacyChecked ? '✓' : ''}}</view>
+        <view class="gate-check-text">
+          我已阅读并同意
+          <text class="gate-link" data-type="terms" catchtap="onOpenLegalDoc">《用户服务协议》</text>
+          与
+          <text class="gate-link" data-type="privacy" catchtap="onOpenLegalDoc">《隐私保护指引》</text>
+        </view>
+      </view>
+
+      <view class="btn-primary" style="margin-top:26rpx;" bindtap="onAgreeAndWxLogin">同意并微信一键登录</view>
+      <view class="gate-guest-btn" bindtap="onBrowseAsGuest">暂不登录，先游客逛逛</view>
     </view>
   </view>
 </view>

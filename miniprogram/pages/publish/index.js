@@ -22,6 +22,23 @@ Page({
   onLoad() {
     const myPets = app.getMyPets();
     const activePet = app.getActivePet();
+    if (!myPets.length) {
+      wx.showModal({
+        title: '先创建宠物名片',
+        content: '发动态需要先拥有至少一只毛孩子身份名片哦，只需 30 秒即可建档！',
+        confirmText: '去建档',
+        confirmColor: '#FF7A3D',
+        success: (res) => {
+          if (res.confirm) {
+            app.globalData.pendingOpenOnboard = true;
+            wx.switchTab({ url: '/pages/profile/index' });
+          } else {
+            wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/home/index' }) });
+          }
+        }
+      });
+      return;
+    }
     this.setData({
       myPets,
       selectedPetId: activePet ? activePet.id : ''
@@ -36,7 +53,7 @@ Page({
     this.setData({ content: e.detail.value, auditError: '' });
   },
 
-  /* 调用微信原生相册/相机选择最多 9 张图或 15-60s 视频 */
+  /* 调用微信原生相册/相机选择最多 9 张图或 15-60s 视频，并真实上传持久化 */
   onChooseMedia() {
     const remain = 9 - this.data.mediaUrls.length;
     if (remain <= 0) return;
@@ -46,11 +63,25 @@ Page({
       mediaType: ['image', 'video'],
       sourceType: ['album', 'camera'],
       maxDuration: 60,
-      success: (res) => {
+      success: async (res) => {
         const picked = (res.tempFiles || []).map((f) => f.tempFilePath || f.thumbTempFilePath).filter(Boolean);
-        this.setData({
-          mediaUrls: this.data.mediaUrls.concat(picked).slice(0, 9)
-        });
+        if (!picked.length) return;
+        wx.showLoading({ title: '上传媒体中...' });
+        const uploadedUrls = [];
+        for (let i = 0; i < picked.length; i++) {
+          const up = await api.uploadFile(picked[i]);
+          if (up && up.ok && up.url) {
+            uploadedUrls.push(up.url);
+          } else if (up && up.error) {
+            wx.showToast({ title: up.error, icon: 'none' });
+          }
+        }
+        wx.hideLoading();
+        if (uploadedUrls.length) {
+          this.setData({
+            mediaUrls: this.data.mediaUrls.concat(uploadedUrls).slice(0, 9)
+          });
+        }
       }
     });
   },

@@ -98,19 +98,26 @@ Page({
     }, 700);
   },
 
-  /* 调用微信原生相册/相机发送萌照 */
+  /* 调用微信原生相册/相机上传并发送永久萌照 */
   onSendAlbumPhoto() {
     wx.chooseMedia({
       count: 1,
       mediaType: ['image'],
       sourceType: ['album', 'camera'],
-      success: (res) => {
+      success: async (res) => {
         const tempPath = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
         if (!tempPath) return;
-        this.appendMediaMessage('image', '', { imageUrl: tempPath });
+        wx.showLoading({ title: '发送图片中...' });
+        const up = await api.uploadFile(tempPath);
+        wx.hideLoading();
+        if (up && up.ok && up.url) {
+          this.appendMediaMessage('image', '', { imageUrl: up.url });
+        } else {
+          wx.showToast({ title: (up && up.error) || '图片上传失败', icon: 'none' });
+        }
       },
       fail: () => {
-        /* 模拟器取消时也可发送当前宠物头像演示 */
+        /* 模拟器取消时忽略 */
       }
     });
   },

@@ -666,3 +666,94 @@
   font-size: 64rpx;
   margin-bottom: 12rpx;
 }
+
+/* 首次登录隐私协议门禁弹窗 */
+.privacy-gate-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(44, 38, 35, 0.56);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36rpx;
+}
+
+.privacy-gate-card {
+  width: 100%;
+  padding: 40rpx 32rpx 34rpx;
+}
+
+.gate-paw-badge {
+  width: 96rpx;
+  height: 96rpx;
+  margin: 0 auto 16rpx;
+  border-radius: 50%;
+  background: #FFF3E8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 46rpx;
+}
+
+.gate-summary {
+  margin-top: 24rpx;
+  padding: 22rpx;
+  border-radius: 22rpx;
+  background: #FFF9F3;
+  font-size: 24rpx;
+  color: #4A423E;
+  line-height: 1.6;
+}
+
+.gate-hl {
+  color: #2E7D32;
+  font-weight: 700;
+}
+
+.gate-check-row {
+  margin-top: 24rpx;
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+}
+
+.gate-checkbox {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 10rpx;
+  border: 3rpx solid #D4C8C0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  color: #FFFFFF;
+  flex-shrink: 0;
+  margin-top: 4rpx;
+}
+
+.gate-checkbox.is-checked {
+  background: #FF7A3D;
+  border-color: #FF7A3D;
+}
+
+.gate-check-text {
+  font-size: 24rpx;
+  color: #4A423E;
+  line-height: 1.5;
+}
+
+.gate-link {
+  color: #FF7A3D;
+  font-weight: 700;
+}
+
+.gate-guest-btn {
+  margin-top: 22rpx;
+  text-align: center;
+  font-size: 25rpx;
+  color: #9A908A;
+}

@@ -108,6 +108,11 @@ Page({
   },
 
   onOpenDatingPoster() {
+    if (!this.data.activePet || this.data.activePet.isPlaceholder) {
+      this.setData({ showOnboardSheet: true });
+      wx.showToast({ title: '先 30 秒创建一只毛孩子名片吧~', icon: 'none' });
+      return;
+    }
     wx.navigateTo({ url: `/pages/pet-profile/index?petId=${this.data.activePet.id}&poster=1` });
   },
 
@@ -151,9 +156,17 @@ Page({
       count: 1,
       mediaType: ['image'],
       sourceType: ['album', 'camera'],
-      success: (res) => {
+      success: async (res) => {
         const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
-        if (path) this.setData({ 'onboard.avatar': path });
+        if (!path) return;
+        wx.showLoading({ title: '上传头像中...' });
+        const up = await api.uploadFile(path);
+        wx.hideLoading();
+        if (up && up.ok && up.url) {
+          this.setData({ 'onboard.avatar': up.url });
+        } else {
+          wx.showToast({ title: (up && up.error) || '头像上传失败', icon: 'none' });
+        }
       }
     });
   },
@@ -295,6 +308,28 @@ Page({
     await app.resetAllData();
     this.refreshView();
     wx.showToast({ title: '已恢复初始种子数据', icon: 'success' });
+  },
+
+  onOpenLegalDoc(e) {
+    const t = e.currentTarget.dataset.type || 'privacy';
+    wx.navigateTo({ url: `/pages/legal/index?type=${t}` });
+  },
+
+  async onSwitchDevAccount(e) {
+    const account = e.currentTarget.dataset.account || 'u_me';
+    wx.showLoading({ title: '切换 JWT 账号中...' });
+    const res = await app.loginWithWeChat(account);
+    wx.hideLoading();
+    if (!res || !res.ok) {
+      wx.showToast({ title: '请先启动本地 Python 后端服务', icon: 'none' });
+      return;
+    }
+    this.setData({ subPage: '' });
+    if (res.isNewUser || Number(res.user.petCount || 0) === 0) {
+      this.setData({ showOnboardSheet: true });
+    }
+    this.refreshView();
+    wx.showToast({ title: `已登录为「${res.user.nickname}」`, icon: 'none' });
   },
 
   onOpenDeleteSheet() {

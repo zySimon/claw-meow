@@ -9,6 +9,7 @@ venv/
 data/*.db
 data/*.db-wal
 data/*.db-shm
+data/uploads/
 .DS_Store
 
 # WeChat DevTools local private settings
