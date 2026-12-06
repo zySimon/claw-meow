@@ -1,0 +1,64 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/nearby/index",
+    "pages/pet-profile/index",
+    "pages/events/index",
+    "pages/messages/index",
+    "pages/chat/index",
+    "pages/publish/index",
+    "pages/profile/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#FFF9F3",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "爪友圈",
+    "backgroundColor": "#FFF9F3",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#4A423E",
+    "selectedColor": "#FF7A3D",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "assets/icons/tab_home.png",
+        "selectedIconPath": "assets/icons/tab_home_active.png"
+      },
+      {
+        "pagePath": "pages/nearby/index",
+        "text": "附近",
+        "iconPath": "assets/icons/tab_nearby.png",
+        "selectedIconPath": "assets/icons/tab_nearby_active.png"
+      },
+      {
+        "pagePath": "pages/messages/index",
+        "text": "消息",
+        "iconPath": "assets/icons/tab_msg.png",
+        "selectedIconPath": "assets/icons/tab_msg_active.png"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的",
+        "iconPath": "assets/icons/tab_me.png",
+        "selectedIconPath": "assets/icons/tab_me_active.png"
+      }
+    ]
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "你的位置信息将经过 200m–500m 模糊偏移保护后，用于发现同城附近宠友与公园遛弯局"
+    }
+  },
+  "requiredPrivateInfos": [
+    "getLocation",
+    "chooseLocation"
+  ],
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

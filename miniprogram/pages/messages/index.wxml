@@ -1,0 +1,94 @@
+<view class="tab-page-wrap msg-page">
+  <view class="msg-head-row">
+    <text class="t-title">消息</text>
+    <text class="read-all-link" bindtap="onMarkAllRead">全部标为已读</text>
+  </view>
+
+  <!-- 顶部四大聚合通知圆图标（还原设计稿第 2 屏 #FFF3E8 浅杏橘圆底） -->
+  <view class="zyq-card quad-card">
+    <view wx:for="{{quadList}}" wx:key="key"
+          class="quad-item {{activeCat === item.key ? 'is-open' : ''}}"
+          data-cat="{{item.key}}" bindtap="onToggleCategory">
+      <view class="quad-circle">
+        <text class="quad-emoji">{{item.emoji}}</text>
+        <view wx:if="{{item.badge > 0}}" class="quad-badge">{{item.badge}}</view>
+      </view>
+      <text class="quad-label">{{item.label}}</text>
+    </view>
+  </view>
+
+  <!-- 展开的聚合通知明细面板 -->
+  <view wx:if="{{activeCat}}" class="zyq-card cat-drawer">
+    <view class="cat-drawer-head">
+      <text class="t-subtitle" style="font-size:27rpx;">{{activeCatTitle}}</text>
+      <text class="read-all-link" data-cat="" bindtap="onToggleCategory">收起</text>
+    </view>
+
+    <block wx:if="{{activeCat === 'walks'}}">
+      <view wx:if="{{walkInvites.length === 0}}" class="t-muted" style="padding:16rpx 0;">暂无待处理约遛邀请</view>
+      <view wx:for="{{walkInvites}}" wx:key="id" class="walk-notif-row">
+        <view class="wn-top">
+          <image class="wn-avatar" src="{{item.convAvatar}}" mode="aspectFill" />
+          <view class="wn-info">
+            <view class="wn-name">{{item.convTitle}}</view>
+            <view class="t-muted">{{item.walkTime}} · {{item.walkLocation}}</view>
+          </view>
+        </view>
+        <view class="wn-note">“{{item.note}}”</view>
+
+        <view wx:if="{{item.inviteStatus === 'pending'}}" class="wn-btns">
+          <view class="btn-primary-sm" data-conv-id="{{item.convId}}" data-msg-id="{{item.id}}" data-reply="accepted" bindtap="onDecideWalk">✓ 接受并生成日程</view>
+          <view class="btn-warm-ghost" data-conv-id="{{item.convId}}" data-msg-id="{{item.id}}" data-reply="declined" bindtap="onDecideWalk">婉拒</view>
+        </view>
+        <view wx:else class="badge {{item.inviteStatus === 'accepted' ? 'badge-safe' : 'badge-warm'}}">
+          {{item.inviteStatus === 'accepted' ? '✓ 已达成约遛日程' : '已礼貌婉拒'}}
+        </view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view wx:for="{{bucketItems}}" wx:key="id" class="simple-notif-row">
+        <image class="wn-avatar" src="{{item.avatar}}" mode="aspectFill" />
+        <view class="wn-info">
+          <view class="wn-name">{{item.petName}}</view>
+          <view class="t-body" style="font-size:25rpx;">{{item.detail}}</view>
+        </view>
+        <text class="t-muted">{{item.time}}</text>
+      </view>
+    </block>
+  </view>
+
+  <!-- 微信订阅消息提醒开关条 -->
+  <view class="sub-msg-bar" bindtap="onTapSubscribeWx">
+    <text>🔔 微信订阅消息（约遛回执与组队发车提醒）</text>
+    <text class="sub-pill">{{wxSubscribeEnabled ? '✓ 已订阅' : '+ 点此订阅'}}</text>
+  </view>
+
+  <!-- IM 私聊与群聊会话列表 -->
+  <view class="zyq-card conv-list-card">
+    <view wx:for="{{conversations}}" wx:key="id"
+          class="conv-row" data-conv-id="{{item.id}}" bindtap="onOpenChat">
+      <view class="conv-avatar-box">
+        <image class="conv-avatar" src="{{item.avatar}}" mode="aspectFill" />
+        <text wx:if="{{item.isGroup}}" class="grp-tag">群</text>
+      </view>
+
+      <view class="conv-main">
+        <view class="conv-top">
+          <view class="conv-name">
+            <text>{{item.title}}</text>
+            <text wx:if="{{!item.isGroup && item.gender}}" class="{{item.gender === 'male' ? 'male-txt' : 'female-txt'}}">
+              {{item.gender === 'male' ? '♂' : '♀'}}
+            </text>
+          </view>
+          <text class="t-muted">{{item.updatedText}}</text>
+        </view>
+
+        <view class="conv-bottom">
+          <text class="conv-preview">{{item.previewText}}</text>
+          <view wx:if="{{item.unreadCount > 0}}" class="conv-dot">{{item.unreadCount}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

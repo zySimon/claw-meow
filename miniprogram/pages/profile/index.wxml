@@ -1,0 +1,302 @@
+<wxs src="../../utils/helper.wxs" module="helper" />
+
+<view class="tab-page-wrap me-page">
+  <!-- 子面板 1：我的活动与组队 -->
+  <block wx:if="{{subPage === 'activities'}}">
+    <view class="sub-head-bar">
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回我的</text>
+      <text class="t-subtitle">我的活动与组队</text>
+      <text></text>
+    </view>
+
+    <view class="sub-pad">
+      <view class="sec-caption">已报名同城活动 ({{joinedEvents.length}})</view>
+      <view wx:if="{{joinedEvents.length === 0}}" class="zyq-card empty-row">暂未报名活动，去首页「活动社群」看看吧</view>
+      <view wx:for="{{joinedEvents}}" wx:key="id" class="zyq-card row-card">
+        <image class="row-thumb" src="{{item.cover_url}}" mode="aspectFill" />
+        <view class="row-info">
+          <view class="t-subtitle" style="font-size:28rpx;">{{item.title}}</view>
+          <view class="t-muted">{{item.start_time}} · {{item.location_name}}</view>
+          <text class="badge badge-safe" style="margin-top:8rpx;">✓ 电子入场券已生效</text>
+        </view>
+      </view>
+
+      <view class="sec-caption" style="margin-top:26rpx;">我的遛宠组队 ({{myWalkTeams.length}})</view>
+      <view wx:for="{{myWalkTeams}}" wx:key="id" class="zyq-card row-card"
+            data-team-id="{{item.id}}" bindtap="onJumpWalkTeam">
+        <view class="row-info">
+          <view class="t-subtitle" style="font-size:28rpx;">🚩 {{item.title}}</view>
+          <view class="t-muted">{{item.start_time}} · {{item.location_name}}</view>
+        </view>
+        <view class="btn-primary-sm">查看路线</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 子面板 2：遛宠记录 -->
+  <block wx:elif="{{subPage === 'records'}}">
+    <view class="sub-head-bar">
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回我的</text>
+      <text class="t-subtitle">遛宠足迹记录</text>
+      <text class="accent-link" bindtap="onLogWalkNow">+ 打卡</text>
+    </view>
+
+    <view class="sub-pad">
+      <view class="zyq-card walk-stat-grid">
+        <view class="ws-col"><text class="t-muted">本周次数</text><text class="ws-num">{{walkRecords.length}} 次</text></view>
+        <view class="ws-col"><text class="t-muted">累计里程</text><text class="ws-num">{{totalKm}} km</text></view>
+        <view class="ws-col"><text class="t-muted">陪伴时长</text><text class="ws-num">{{totalMin}} 分钟</text></view>
+      </view>
+
+      <view class="btn-primary" style="margin:24rpx 0;" bindtap="onLogWalkNow">
+        🐾 打卡「{{activePet.name}}」刚刚完成的遛弯 (+2.5km)
+      </view>
+
+      <view wx:for="{{walkRecords}}" wx:key="id" class="zyq-card wr-item">
+        <view class="wr-top">
+          <text class="t-subtitle" style="font-size:28rpx;">🐕 {{item.petName}} · {{item.park}}</text>
+          <text class="badge badge-warm">{{item.distanceKm}} km</text>
+        </view>
+        <view class="t-muted" style="margin-top:8rpx;">
+          {{item.date}} · 用时 {{item.durationMin}} 分钟 {{item.buddiesText ? '· 同行：' + item.buddiesText : ''}}
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 子面板 3：隐私、黑名单、举报与注销合规设置（小程序提审硬性要求） -->
+  <block wx:elif="{{subPage === 'settings'}}">
+    <view class="sub-head-bar">
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回我的</text>
+      <text class="t-subtitle">隐私、黑名单与账号设置</text>
+      <text></text>
+    </view>
+
+    <view class="sub-pad">
+      <!-- 注销冷静期状态展示 -->
+      <view wx:if="{{accountDeletedDemo}}" class="zyq-card deleted-box">
+        <view style="font-size:64rpx;">🛡️</view>
+        <view class="t-subtitle" style="margin-top:12rpx;">账号注销申请已受理（7天冷静期）</view>
+        <view class="t-body" style="margin:14rpx 0 26rpx;">冷静期满将永久删除账号、多宠档案、动态与聊天记录。</view>
+        <view class="btn-primary" bindtap="onRestoreAccount">撤销注销并恢复演示账号</view>
+      </view>
+
+      <block wx:else>
+        <view class="sec-caption">隐私保护</view>
+        <view class="zyq-card set-group">
+          <view class="set-row">
+            <view>
+              <view class="set-title">附近地图坐标模糊偏移保护</view>
+              <view class="t-muted">强制随机偏移 200m–500m，隐藏精确门牌</view>
+            </view>
+            <text class="badge badge-safe">强制开启</text>
+          </view>
+
+          <view class="set-row">
+            <view>
+              <view class="set-title">允许同城宠友发起「约个遛弯」</view>
+              <view class="t-muted">关闭后隐藏你的快捷约遛按钮</view>
+            </view>
+            <switch color="#FF7A3D" checked="{{privacyStrangerWalk}}" bindchange="onToggleStrangerWalk" />
+          </view>
+
+          <view class="set-row">
+            <view>
+              <view class="set-title">公开展示毛孩子疫苗认证角标</view>
+              <view class="t-muted">提升线下遛宠社交信任度</view>
+            </view>
+            <switch color="#FF7A3D" checked="{{privacyShowVaccine}}" bindchange="onToggleShowVaccine" />
+          </view>
+        </view>
+
+        <view class="sec-caption" style="margin-top:26rpx;">黑名单管理 ({{blacklist.length}})</view>
+        <view class="zyq-card set-group">
+          <view wx:if="{{blacklist.length === 0}}" class="empty-row">黑名单为空</view>
+          <view wx:for="{{blacklist}}" wx:key="userId" class="set-row">
+            <view>
+              <view class="set-title">{{item.nickname}}</view>
+              <view class="t-muted">{{item.blockedAt}} · {{item.reason}}</view>
+            </view>
+            <view class="btn-warm-ghost" data-uid="{{item.userId}}" bindtap="onUnblockUser">移出</view>
+          </view>
+        </view>
+
+        <view class="sec-caption" style="margin-top:26rpx;">举报中心工单 ({{reports.length}})</view>
+        <view class="zyq-card set-group">
+          <view class="set-row">
+            <view>
+              <view class="set-title">违规内容或不当养宠行为举报</view>
+              <view class="t-muted">平台承诺 24 小时内人工核查处理</view>
+            </view>
+            <view class="btn-warm-ghost" bindtap="onQuickReportDemo">发起举报</view>
+          </view>
+          <view wx:for="{{reports}}" wx:key="id" class="set-row">
+            <view>
+              <view class="set-title">对象：{{item.targetName}}</view>
+              <view class="t-muted">原因：{{item.reason}} · {{item.time}}</view>
+            </view>
+            <text class="badge badge-warm">核查中</text>
+          </view>
+        </view>
+
+        <view class="sec-caption" style="margin-top:26rpx;">数据调试与账号合规</view>
+        <view class="zyq-card set-group">
+          <view class="set-row" bindtap="onResetDemoData">
+            <view>
+              <view class="set-title">🔄 重置初始演示种子数据</view>
+              <view class="t-muted">同步重置小程序缓存与本地 SQLite 数据库</view>
+            </view>
+            <text class="t-muted">›</text>
+          </view>
+
+          <view class="set-row" bindtap="onOpenDeleteSheet">
+            <view>
+              <view class="set-title" style="color:#C2185B;">注销爪友圈账号</view>
+              <view class="t-muted">永久清空主人资料、宠物档案与互动记录</view>
+            </view>
+            <text style="color:#C2185B;font-size:24rpx;font-weight:700;">申请注销 ›</text>
+          </view>
+        </view>
+      </block>
+    </view>
+  </block>
+
+  <!-- 默认主视图：还原设计稿第 3 屏（暖橙渐变顶部 + 多宠切换卡片 + 四大菜单） -->
+  <block wx:else>
+    <view class="me-hero">
+      <view class="owner-box">
+        <image class="owner-av" src="{{me.avatar}}" mode="aspectFill" />
+        <view>
+          <view class="owner-nick">{{me.nickname}}</view>
+          <view class="owner-id">ID: {{me.displayId}} · {{currentCity}}</view>
+        </view>
+      </view>
+
+      <!-- 多宠切换横滑卡片组 -->
+      <scroll-view class="pet-cards-scroll" scroll-x enable-flex>
+        <view wx:for="{{myPets}}" wx:key="id"
+              class="my-pet-card {{item.id === activePet.id ? 'is-active' : ''}}"
+              data-pet-id="{{item.id}}" bindtap="onSelectMyPet">
+          <image class="my-pet-av" src="{{item.avatar}}" mode="aspectFill" />
+          <view class="my-pet-info">
+            <view class="my-pet-line1">
+              <text class="my-pet-name">{{item.name}}</text>
+              <text class="doc-mini-tag" data-pet-id="{{item.id}}" catchtap="onOpenPetDoc">档案</text>
+            </view>
+            <text class="t-muted">{{item.breed}}</text>
+            <text class="t-muted">{{item.ageText}}</text>
+          </view>
+        </view>
+
+        <view class="add-pet-card" bindtap="onOpenOnboardSheet">
+          <text class="add-pet-plus">+</text>
+          <text>添加毛孩子</text>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="me-body">
+      <!-- 关注 / 粉丝 / 获赞 统计白卡 -->
+      <view class="zyq-card stats-card">
+        <view class="stat-item"><text class="t-muted">关注</text><text class="stat-val">{{me.following}}</text></view>
+        <view class="stat-item"><text class="t-muted">粉丝</text><text class="stat-val">{{me.followers}}</text></view>
+        <view class="stat-item"><text class="t-muted">获赞</text><text class="stat-val">{{me.likesReceived}}</text></view>
+      </view>
+
+      <!-- 四大核心功能菜单（1:1 还原设计稿第 3 屏） -->
+      <view class="menu-stack">
+        <view class="zyq-card menu-card" data-sub="activities" bindtap="onOpenSub">
+          <view class="menu-left"><view class="menu-icon">📅</view><text>我的活动</text></view>
+          <text class="menu-arrow">›</text>
+        </view>
+
+        <view class="zyq-card menu-card" data-sub="records" bindtap="onOpenSub">
+          <view class="menu-left"><view class="menu-icon">🐾</view><text>遛宠记录</text></view>
+          <text class="menu-arrow">›</text>
+        </view>
+
+        <view class="zyq-card menu-card" bindtap="onOpenDatingPoster">
+          <view class="menu-left"><view class="menu-icon">🧡</view><text>宠物相亲卡</text></view>
+          <text class="menu-arrow">›</text>
+        </view>
+
+        <view class="zyq-card menu-card" data-sub="settings" bindtap="onOpenSub">
+          <view class="menu-left"><view class="menu-icon">⚙️</view><text>设置</text></view>
+          <view class="menu-right">
+            <text class="t-muted">隐私/黑名单/注销</text>
+            <text class="menu-arrow">›</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- UX 流程 1：30 秒极速建档弹窗（支持 wx.chooseMedia 传真实宠物头像） -->
+  <view wx:if="{{showOnboardSheet}}" class="sheet-mask" bindtap="onCloseSheets">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="sheet-bar"></view>
+      <view class="sheet-head">
+        <view>
+          <text class="badge badge-warm">⏱️ 30 秒极速建档</text>
+          <view class="t-subtitle" style="margin-top:6rpx;">生成毛孩子专属社交名片</view>
+        </view>
+        <view class="sheet-close-btn" bindtap="onCloseSheets">✕</view>
+      </view>
+
+      <!-- 头像上传与预设快选 -->
+      <view class="onboard-av-row">
+        <view class="picked-av-wrap" bindtap="onChoosePetAvatar">
+          <image class="picked-av" src="{{onboard.avatar}}" mode="aspectFill" />
+          <text class="picked-av-tip">📷 换头像</text>
+        </view>
+        <scroll-view class="preset-av-scroll" scroll-x enable-flex>
+          <image wx:for="{{presetAvatars}}" wx:key="*this" src="{{item}}" mode="aspectFill"
+                 class="preset-av {{onboard.avatar === item ? 'is-on' : ''}}"
+                 data-url="{{item}}" bindtap="onPickPresetAvatar" />
+        </scroll-view>
+      </view>
+
+      <view class="two-col-inputs">
+        <input class="warm-input" placeholder="毛孩子昵称(如:豆包)" value="{{onboard.name}}" bindinput="onOnboardName" />
+        <input class="warm-input" placeholder="品种(如:柴犬/英短)" value="{{onboard.breed}}" bindinput="onOnboardBreed" />
+      </view>
+
+      <view class="two-col-inputs" style="margin-top:16rpx;">
+        <view class="seg-btn {{onboard.species === 'dog' ? 'is-on' : ''}}" data-sp="dog" bindtap="onOnboardSpecies">🐶 汪星人</view>
+        <view class="seg-btn {{onboard.species === 'cat' ? 'is-on' : ''}}" data-sp="cat" bindtap="onOnboardSpecies">🐱 喵星人</view>
+      </view>
+
+      <view class="two-col-inputs" style="margin:16rpx 0 20rpx;">
+        <view class="seg-btn {{onboard.gender === 'male' ? 'is-on' : ''}}" data-gd="male" bindtap="onOnboardGender">♂ 弟弟</view>
+        <view class="seg-btn {{onboard.gender === 'female' ? 'is-on' : ''}}" data-gd="female" bindtap="onOnboardGender">♀ 妹妹</view>
+      </view>
+
+      <view class="t-subtitle" style="font-size:25rpx;margin-bottom:12rpx;">点选 3 个性格标签 ({{onboard.tags.length}}/3)</view>
+      <view class="tag-pool">
+        <view wx:for="{{tagPool}}" wx:key="*this"
+              class="pool-chip {{helper.contains(onboard.tags, item) ? 'is-on' : ''}}"
+              data-tag="{{item}}" bindtap="onToggleOnboardTag">{{item}}</view>
+      </view>
+
+      <view class="btn-primary" style="margin-top:26rpx;" bindtap="onSubmitCreatePet">✨ 生成宠物名片并立即出场</view>
+    </view>
+  </view>
+
+  <!-- 注销账号二次确认合规抽屉 -->
+  <view wx:if="{{showDeleteSheet}}" class="sheet-mask" bindtap="onCloseSheets">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="sheet-bar"></view>
+      <view class="t-subtitle" style="color:#C2185B;">⚠️ 申请注销爪友圈账号</view>
+      <view class="warn-card">
+        <view>1. 名下绑定的全部宠物名片（七喜、糯米等）将被清空；</view>
+        <view>2. 社区动态、点赞评论及私聊记录将无法恢复；</view>
+        <view>3. 提交后进入 7 天冷静期，期间可随时撤销。</view>
+      </view>
+      <input class="warm-input" style="margin:20rpx 0;" placeholder="请输入「确认注销」四个字" value="{{deleteConfirmWord}}" bindinput="onDeleteWordInput" />
+      <view class="two-col-inputs">
+        <view class="btn-warm-ghost" style="height:82rpx;" bindtap="onCloseSheets">再想想</view>
+        <view class="btn-danger-full" bindtap="onConfirmDeleteAccount">确认申请注销</view>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,234 @@
+<wxs src="../../utils/helper.wxs" module="helper" />
+
+<view class="sub-page-wrap events-page">
+  <!-- 若当前处于「遛宠组队路线详情」子视图（还原设计稿第 4 屏） -->
+  <block wx:if="{{detailTeam}}">
+    <view class="detail-top-switch">
+      <view class="back-pill" bindtap="onCloseTeamDetail">‹ 返回组队列表</view>
+      <view class="new-team-link" bindtap="onOpenCreateSheet">+ 我也要发起组队</view>
+    </view>
+
+    <!-- 微信原生 <map polyline> 绘制合肥天鹅湖环湖遛狗路线 + 途经点大头针 -->
+    <view class="route-map-box">
+      <map class="route-map"
+           latitude="{{detailTeam.lat || 31.8162}}"
+           longitude="{{detailTeam.lng || 117.2234}}"
+           scale="15"
+           markers="{{routeMarkers}}"
+           polyline="{{routePolyline}}">
+      </map>
+      <view class="route-dist-pill">全程 {{detailTeam.routeDistanceKm || '2.6 km'}}</view>
+    </view>
+
+    <!-- 下半屏：组队核心信息白卡 -->
+    <view class="zyq-card team-sheet-card">
+      <view class="t-title">{{detailTeam.title}}</view>
+      <view class="team-meta-lines">
+        <view>📍 地点：{{detailTeam.location_name}}</view>
+        <view>🕒 时间：{{detailTeam.start_time}}</view>
+      </view>
+
+      <view class="divider-line"></view>
+
+      <!-- 已加入毛孩子头像墙 -->
+      <view class="member-head-row">
+        <text class="t-subtitle" style="font-size:28rpx;">已加入毛孩子 ({{detailTeam.memberPets.length}}/{{detailTeam.max_members}}人)</text>
+        <text class="t-muted">点击头像看疫苗与性格</text>
+      </view>
+
+      <view class="avatar-wall">
+        <view wx:for="{{detailTeam.memberPets}}" wx:key="id"
+              class="wall-avatar-item" data-pet-id="{{item.id}}" bindtap="onOpenPetProfile">
+          <image class="wall-avatar-img" src="{{item.avatar}}" mode="aspectFill" />
+          <text wx:if="{{index === 0}}" class="captain-badge">队长</text>
+        </view>
+        <view wx:if="{{detailTeam.memberPets.length < detailTeam.max_members}}"
+              class="wall-plus-circle" bindtap="onApplyJoinTeam">+</view>
+      </view>
+
+      <!-- 安全守则标签 -->
+      <view class="safety-tag-row">
+        <text class="safety-lbl">特点安全：</text>
+        <text wx:for="{{detailTeam.safety_tags}}" wx:key="*this"
+              class="badge {{item === '已打疫苗' ? 'badge-safe' : (item === '需牵绳' ? 'badge-male' : 'badge-warm')}}"
+              style="margin-right:10rpx;">{{item}}</text>
+      </view>
+
+      <view class="captain-tip">📋 队长叮嘱：{{detailTeam.note}}</view>
+
+      <!-- 待审核状态演示条 -->
+      <view wx:if="{{detailTeam.joinState === 'pending'}}" class="pending-audit-box">
+        <view>
+          <view style="font-weight:700;color:#2C2623;">⏳ 已派「{{activePet.name}}」提交入队申请</view>
+          <view class="t-muted">等待队长审核疫苗认证...</view>
+        </view>
+        <view class="btn-primary-sm" bindtap="onApproveJoinDemo">⚡ 模拟队长通过</view>
+      </view>
+    </view>
+
+    <!-- 底部固定咨询 + 申请加入队伍栏 -->
+    <view class="team-bottom-dock">
+      <view class="consult-btn" bindtap="onConsultCaptain">
+        <text style="font-size:34rpx;">💬</text>
+        <text style="font-size:21rpx;">咨询</text>
+      </view>
+
+      <view wx:if="{{detailTeam.joinState === 'approved'}}"
+            class="btn-primary is-green-btn" style="flex:1;" bindtap="onEnterTeamChat">
+        🎉 已入队 · 进入队伍群聊
+      </view>
+      <view wx:elif="{{detailTeam.joinState === 'pending'}}"
+            class="btn-primary" style="flex:1;background:#F59E0B;" bindtap="onApproveJoinDemo">
+        审核中（点此一键通过演示）
+      </view>
+      <view wx:else class="btn-primary" style="flex:1;" bindtap="onApplyJoinTeam">
+        申请加入队伍（派「{{activePet.name}}」出场）
+      </view>
+    </view>
+  </block>
+
+  <!-- 活动社群主列表（还原设计稿第 1 屏：同城活动 | 兴趣小组 | 遛宠组队） -->
+  <block wx:else>
+    <view class="events-subnav">
+      <view class="ev-tab {{subTab === 'activities' ? 'is-active' : ''}}" data-tab="activities" bindtap="onSwitchTab">同城活动</view>
+      <view class="ev-tab {{subTab === 'groups' ? 'is-active' : ''}}" data-tab="groups" bindtap="onSwitchTab">兴趣小组</view>
+      <view class="ev-tab {{subTab === 'teams' ? 'is-active' : ''}}" data-tab="teams" bindtap="onSwitchTab">遛宠组队</view>
+    </view>
+
+    <view class="events-body">
+      <!-- 1. 同城活动 -->
+      <block wx:if="{{subTab === 'activities'}}">
+        <view wx:for="{{activities}}" wx:key="id" class="zyq-card activity-card">
+          <view class="act-banner">
+            <image class="act-banner-img" src="{{item.cover_url}}" mode="aspectFill" />
+            <text class="act-loc-tag">📍 {{item.location_name}}</text>
+            <text class="act-role-tag">{{item.organizerRole}}</text>
+          </view>
+
+          <view class="act-info">
+            <view class="t-subtitle">{{item.title}}</view>
+            <view class="act-tags">
+              <text wx:for="{{item.event_tags}}" wx:for-item="et" wx:key="label"
+                    class="badge badge-{{et.style}}">{{et.label}}</text>
+              <text wx:for="{{item.safety_tags}}" wx:for-item="st" wx:key="*this"
+                    class="badge badge-safe">{{st}}</text>
+            </view>
+            <view class="t-muted" style="margin-top:10rpx;">{{item.desc}}</view>
+
+            <view class="act-foot">
+              <view>
+                <view class="t-body" style="font-size:25rpx;">时间：<text style="font-weight:700;">{{item.start_time}}</text></view>
+                <view class="t-muted">已报名 {{item.current_members}}/{{item.max_members}}人</view>
+              </view>
+
+              <view class="{{item.joined ? 'joined-pill' : 'btn-primary-sm'}}"
+                    data-event-id="{{item.id}}" bindtap="onToggleEventSignup">
+                {{item.joined ? '✓ 已报名（取消）' : '立即报名'}}
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 2. 兴趣小组 -->
+      <block wx:elif="{{subTab === 'groups'}}">
+        <view class="group-tip">🐾 同城同品种毛孩子家长都在这，入群约遛、问医院超方便</view>
+        <view wx:for="{{groups}}" wx:key="id" class="zyq-card grp-card">
+          <view class="grp-top">
+            <image class="grp-avatar" src="{{item.avatar}}" mode="aspectFill" />
+            <view class="grp-meta">
+              <view class="t-subtitle" style="font-size:29rpx;">{{item.name}}</view>
+              <view class="t-muted">{{item.regionTag}} · {{item.membersCount}}只毛孩 · 今日+{{item.todayPosts}}帖</view>
+            </view>
+            <view class="{{item.joined ? 'btn-warm-ghost' : 'btn-primary-sm'}}"
+                  data-group-id="{{item.id}}" bindtap="onJoinOrEnterGroup">
+              {{item.joined ? '进群聊' : '+ 加入'}}
+            </view>
+          </view>
+          <view class="grp-hot">🔥 群内热议：{{item.hotTopic}}</view>
+        </view>
+      </block>
+
+      <!-- 3. 遛宠组队 -->
+      <block wx:else>
+        <view class="launch-card" bindtap="onOpenCreateSheet">
+          <view>
+            <view style="font-size:29rpx;font-weight:700;">🚩 发起一场同城遛宠组队</view>
+            <view style="font-size:22rpx;opacity:0.92;margin-top:4rpx;">选草坪路线 · 设人数上限 · 勾选牵绳/疫苗守则</view>
+          </view>
+          <view class="launch-white-btn">+ 发起组队</view>
+        </view>
+
+        <view wx:for="{{walkTeams}}" wx:key="id" class="zyq-card wt-card"
+              data-team-id="{{item.id}}" bindtap="onOpenTeamDetail">
+          <view class="wt-head">
+            <view>
+              <text class="badge badge-warm">🚩 {{item.routeDistanceKm}}</text>
+              <view class="t-subtitle" style="margin-top:8rpx;">{{item.title}}</view>
+            </view>
+            <text class="wt-quota">{{item.memberPets.length}}/{{item.max_members}}人</text>
+          </view>
+          <view class="t-muted" style="margin-top:10rpx;">📍 {{item.location_name}} · 🕒 {{item.start_time}}</view>
+
+          <view class="wt-foot">
+            <view class="wt-avatars">
+              <image wx:for="{{item.memberPets}}" wx:for-item="mp" wx:key="id"
+                     class="wt-mini-av" src="{{mp.avatar}}" mode="aspectFill" />
+            </view>
+            <text class="wt-go">查看路线与入队 ›</text>
+          </view>
+        </view>
+      </block>
+    </view>
+  </block>
+
+  <!-- 发起遛宠组队弹窗（UX 流程 3 发起人链路） -->
+  <view wx:if="{{showCreateSheet}}" class="sheet-mask" bindtap="onCloseCreateSheet">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="sheet-bar"></view>
+      <view class="sheet-head">
+        <view>
+          <text class="badge badge-warm">🚩 队长：{{activePet.name}}</text>
+          <view class="t-subtitle" style="margin-top:6rpx;">发起同城遛宠组队</view>
+        </view>
+        <view class="sheet-close-btn" bindtap="onCloseCreateSheet">✕</view>
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">1. 组队标题</view>
+        <input class="warm-input" placeholder="如：周日傍晚天鹅湖草坪遛狗局" value="{{createDraft.title}}" bindinput="onCreateTitleInput" />
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">2. 选择公园 / 草坪</view>
+        <view wx:for="{{parks}}" wx:key="id"
+              class="park-row {{createDraft.park === item.name ? 'is-selected' : ''}}"
+              data-park="{{item.name}}" bindtap="onPickCreatePark">
+          <text>📍 {{item.name}}</text>
+          <text class="t-muted">{{item.distance}}</text>
+        </view>
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">3. 出发时间与人数上限</view>
+        <input class="warm-input" style="margin-bottom:14rpx;" value="{{createDraft.startTime}}" bindinput="onCreateTimeInput" />
+        <view class="chip-row">
+          <view wx:for="{{maxOptions}}" wx:key="*this"
+                class="opt-pill {{createDraft.maxMembers === item ? 'is-selected' : ''}}"
+                data-max="{{item}}" bindtap="onPickCreateMax">{{item}}人上限</view>
+        </view>
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">4. 勾选安全守则标签</view>
+        <view class="chip-row">
+          <view wx:for="{{ruleOptions}}" wx:key="*this"
+                class="opt-pill {{helper.contains(createDraft.safetyTags, item) ? 'is-selected' : ''}}"
+                data-rule="{{item}}" bindtap="onToggleSafetyRule">✓ {{item}}</view>
+        </view>
+      </view>
+
+      <view class="btn-primary" bindtap="onSubmitCreateTeam">🚩 发布组队并生成路线页</view>
+    </view>
+  </view>
+</view>

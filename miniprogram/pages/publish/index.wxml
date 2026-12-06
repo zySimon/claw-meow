@@ -1,0 +1,75 @@
+<wxs src="../../utils/helper.wxs" module="helper" />
+
+<view class="sub-page-wrap pub-page">
+  <!-- 1. 关联出镜毛孩子 -->
+  <view class="zyq-card pub-section">
+    <view class="sec-title">1. 选择本次出镜毛孩子</view>
+    <view class="pet-chips">
+      <view wx:for="{{myPets}}" wx:key="id"
+            class="pet-pick {{selectedPetId === item.id ? 'is-selected' : ''}}"
+            data-pet-id="{{item.id}}" bindtap="onPickPet">
+        <image class="pet-pick-av" src="{{item.avatar}}" mode="aspectFill" />
+        <text>{{item.name}} {{item.gender === 'male' ? '♂' : '♀'}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 2. 正文与最多 9 图 / 15-60s 视频上传 -->
+  <view class="zyq-card pub-section">
+    <textarea class="pub-textarea"
+              maxlength="600"
+              value="{{content}}"
+              placeholder="分享和毛孩子的治愈瞬间、遛弯偶遇或养宠心得...（可输入“代购微商”测试内容安全审核自动拦截）"
+              bindinput="onContentInput" />
+
+    <view wx:if="{{auditError}}" class="audit-alert">
+      🛡️ 内容安全拦截：{{auditError}}
+    </view>
+
+    <!-- 九宫格图片/视频预览与 wx.chooseMedia 添加入口 -->
+    <view class="upload-grid">
+      <view wx:for="{{mediaUrls}}" wx:key="*this" class="upload-cell">
+        <image class="upload-img" src="{{item}}" mode="aspectFill" data-url="{{item}}" bindtap="onPreviewMedia" />
+        <view class="del-badge" data-idx="{{index}}" catchtap="onRemoveMedia">✕</view>
+      </view>
+
+      <view wx:if="{{mediaUrls.length < 9}}" class="upload-add" bindtap="onChooseMedia">
+        <text class="add-plus">+</text>
+        <text class="add-lbl">相册/拍视频</text>
+        <text class="t-muted" style="font-size:19rpx;">{{mediaUrls.length}}/9</text>
+      </view>
+    </view>
+
+    <!-- 模拟器快捷选图栏 -->
+    <view class="sample-strip">
+      <text class="t-muted">快捷示例图：</text>
+      <image wx:for="{{sampleImgs}}" wx:key="*this" src="{{item}}" mode="aspectFill"
+             class="sample-thumb" data-url="{{item}}" bindtap="onAddSampleImg" />
+    </view>
+  </view>
+
+  <!-- 3. 话题标签与 LBS 打卡 -->
+  <view class="zyq-card pub-section">
+    <view class="sec-title">2. 添加话题标签</view>
+    <view class="topic-wrap">
+      <view wx:for="{{topicOptions}}" wx:key="*this"
+            class="pub-topic {{helper.contains(selectedTopics, item) ? 'is-selected' : ''}}"
+            data-topic="{{item}}" bindtap="onToggleTopic">#{{item}}</view>
+    </view>
+
+    <view class="lbs-picker-row" bindtap="onChooseLocation">
+      <view>
+        <text class="lbs-lbl">📍 位置打卡</text>
+        <view class="t-muted" style="margin-top:4rpx;">{{locationName}}</view>
+      </view>
+      <text class="lbs-change">切换位置 ›</text>
+    </view>
+  </view>
+
+  <view class="pub-submit-wrap">
+    <view class="t-muted" style="text-align:center;margin-bottom:16rpx;">
+      🛡️ 发布前自动执行文本敏感词与图片内容安全检测
+    </view>
+    <view class="btn-primary" bindtap="onSubmitPost">🐾 立即发布到爪友圈</view>
+  </view>
+</view>

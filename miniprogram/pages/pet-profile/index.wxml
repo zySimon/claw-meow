@@ -1,0 +1,116 @@
+<view class="sub-page-wrap profile-doc-page">
+  <!-- 宠物核心名片卡片 -->
+  <view class="zyq-card doc-hero-card">
+    <view class="doc-top-row">
+      <view class="doc-avatar-wrap">
+        <image class="doc-avatar" src="{{pet.avatar}}" mode="aspectFill" bindtap="onPreviewAvatar" />
+        <view wx:if="{{pet.vaccine_verified}}" class="vaccine-pill">🛡️ 疫苗本已认证</view>
+      </view>
+
+      <view class="doc-meta">
+        <view class="doc-name-row">
+          <text class="t-title">{{pet.name}}</text>
+          <text class="badge {{pet.gender === 'male' ? 'badge-male' : 'badge-female'}}">{{pet.gender === 'male' ? '♂ 阳光弟弟' : '♀ 甜美妹妹'}}</text>
+        </view>
+        <view class="t-body" style="margin-top:6rpx;">{{pet.breed}} · {{pet.ageText}} · 生日 {{pet.birthday || '2024-10'}}</view>
+        <view class="doc-badges">
+          <text wx:if="{{pet.vaccine_verified}}" class="badge badge-safe">✓ 狂犬+联苗齐全</text>
+          <text class="badge {{pet.neutered ? 'badge-safe' : 'badge-warm'}}">{{pet.neutered ? '已绝育' : '未绝育'}}</text>
+          <text wx:if="{{pet.fuzzyDistanceM > 0}}" class="badge badge-warm">距你约 {{pet.fuzzyDistanceM}}m</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="doc-bio">“{{pet.bio || '超级期待在爪友圈认识同城好朋友！'}}”</view>
+
+    <view class="doc-tags">
+      <text wx:for="{{pet.tags}}" wx:key="*this" class="trait-chip"># {{item}}</text>
+    </view>
+
+    <!-- 主人名片栏 -->
+    <view class="owner-strip">
+      <image class="owner-img" src="{{owner.avatar}}" mode="aspectFill" />
+      <view class="owner-texts">
+        <view class="owner-name">铲屎官：{{owner.nickname}}</view>
+        <view class="t-muted">{{owner.city}} · 遛宠信用极好 · 自觉牵绳</view>
+      </view>
+      <view class="btn-warm-ghost" bindtap="onTogglePosterPanel">{{showPoster ? '收起海报' : '🪪 相亲交友卡'}}</view>
+    </view>
+
+    <!-- 非本人宠物提供举报与拉黑入口（审核硬性合规链路） -->
+    <view wx:if="{{!isMine}}" class="safety-links">
+      <text bindtap="onReportPet">⚠️ 举报该档案</text>
+      <text> · </text>
+      <text bindtap="onBlockOwner">🚫 拉黑该宠主</text>
+    </view>
+  </view>
+
+  <!-- 宠物相亲卡 / 交友海报工坊面板 -->
+  <view wx:if="{{showPoster}}" class="zyq-card poster-panel">
+    <view class="poster-preview poster-bg-{{posterTheme}}">
+      <view class="poster-top-line">
+        <text>🐾 爪友圈 · 毛孩子交友名片</text>
+        <text>📍 {{owner.city}}</text>
+      </view>
+      <image class="poster-photo" src="{{pet.avatar}}" mode="aspectFill" />
+      <view class="poster-white-box">
+        <view class="t-subtitle">你好呀，我是「{{pet.name}}」</view>
+        <view class="poster-sub">{{pet.breed}} · {{pet.ageText}} · {{pet.vaccine_verified ? '疫苗已认证' : ''}}</view>
+        <view class="poster-quote">“{{posterSlogan}}”</view>
+        <view class="poster-foot">微信搜「爪友圈」小程序，约我周末去草坪奔跑吧 🐾</view>
+      </view>
+    </view>
+
+    <view class="theme-row">
+      <text class="t-muted">配色：</text>
+      <view class="theme-chip {{posterTheme === 'warm' ? 'is-on' : ''}}" data-theme="warm" bindtap="onPickTheme">暖阳杏橘</view>
+      <view class="theme-chip {{posterTheme === 'meadow' ? 'is-on' : ''}}" data-theme="meadow" bindtap="onPickTheme">森系草坪</view>
+      <view class="theme-chip {{posterTheme === 'blossom' ? 'is-on' : ''}}" data-theme="blossom" bindtap="onPickTheme">樱花甜粉</view>
+    </view>
+
+    <textarea class="warm-textarea" style="min-height:110rpx;margin:14rpx 0;" value="{{posterSlogan}}" bindinput="onSloganInput" />
+
+    <view class="poster-btns">
+      <button class="btn-warm-ghost" style="flex:1;height:78rpx;" open-type="share">转发微信好友</button>
+      <view class="btn-primary" style="flex:1.3;height:78rpx;" bindtap="onSavePosterToAlbum">📥 保存海报到手机相册</view>
+    </view>
+  </view>
+
+  <!-- 动态 / 相册 双 Tab -->
+  <view class="sub-tabs">
+    <view class="sub-tab {{activeTab === 'posts' ? 'is-active' : ''}}" data-tab="posts" bindtap="onSwitchSubTab">TA的动态 ({{petPosts.length}})</view>
+    <view class="sub-tab {{activeTab === 'album' ? 'is-active' : ''}}" data-tab="album" bindtap="onSwitchSubTab">萌照相册 ({{album.length}})</view>
+  </view>
+
+  <view wx:if="{{activeTab === 'posts'}}" class="sub-content">
+    <view wx:if="{{petPosts.length === 0}}" class="zyq-card empty-mini">近期正在努力营业拍美照中~</view>
+    <view wx:for="{{petPosts}}" wx:key="id" class="zyq-card mini-post">
+      <image class="mini-post-img" src="{{item.media_urls[0]}}" mode="aspectFill" />
+      <view class="mini-post-body">
+        <view class="mini-post-txt">{{item.content}}</view>
+        <view class="t-muted">{{item.created_text}} · ❤️ {{item.like_count}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="album-grid">
+    <image wx:for="{{album}}" wx:key="*this" class="album-img" src="{{item}}" mode="aspectFill"
+           data-current="{{item}}" bindtap="onPreviewAlbum" />
+  </view>
+
+  <!-- 底部固定行动栏 -->
+  <view class="doc-bottom-bar">
+    <block wx:if="{{isMine}}">
+      <view class="btn-primary" bindtap="onSetAsActivePet">🐾 切换以「{{pet.name}}」身份出场逛社区</view>
+    </block>
+    <block wx:else>
+      <view class="btn-warm-ghost" style="width:220rpx;height:84rpx;" bindtap="onToggleFollow">
+        {{pet.followed ? '✓ 已关注' : '+ 关注TA'}}
+      </view>
+      <view class="btn-primary" style="flex:1;height:84rpx;" bindtap="onInviteWalk">🐾 约「{{pet.name}}」去遛弯</view>
+    </block>
+  </view>
+
+  <!-- 隐藏的离屏 Canvas 2D 画布（用于生成高清 PNG 海报图保存系统相册） -->
+  <canvas type="2d" id="posterCanvas" class="offscreen-canvas"></canvas>
+</view>

@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Local runtime SQLite WAL files & OS metadata
+data/*.db
+data/*.db-wal
+data/*.db-shm
+.DS_Store
+
+# WeChat DevTools local private settings
+miniprogram/project.private.config.json

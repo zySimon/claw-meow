@@ -1,0 +1,35 @@
+<view class="paw-tabbar">
+  <!-- 0: 首页社区 -->
+  <view class="tab-item" data-index="0" data-path="/pages/home/index" bindtap="onSwitchTab">
+    <image class="tab-icon" src="{{selected === 0 ? '/assets/icons/tab_home_active.png' : '/assets/icons/tab_home.png'}}" mode="aspectFit" />
+    <text class="tab-label {{selected === 0 ? 'is-active' : ''}}">首页</text>
+  </view>
+
+  <!-- 1: 附近宠友 -->
+  <view class="tab-item" data-index="1" data-path="/pages/nearby/index" bindtap="onSwitchTab">
+    <image class="tab-icon" src="{{selected === 1 ? '/assets/icons/tab_nearby_active.png' : '/assets/icons/tab_nearby.png'}}" mode="aspectFit" />
+    <text class="tab-label {{selected === 1 ? 'is-active' : ''}}">附近</text>
+  </view>
+
+  <!-- 中心凸起 #FF7A3D 活力暖橙爪印发布键 -->
+  <view class="tab-center-wrap" bindtap="onTapPublish">
+    <view class="paw-publish-btn">
+      <image class="paw-publish-icon" src="/assets/icons/paw_white.png" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- 2: 消息中心（含未读红点角标） -->
+  <view class="tab-item" data-index="2" data-path="/pages/messages/index" bindtap="onSwitchTab">
+    <view class="tab-icon-wrap">
+      <image class="tab-icon" src="{{selected === 2 ? '/assets/icons/tab_msg_active.png' : '/assets/icons/tab_msg.png'}}" mode="aspectFit" />
+      <view wx:if="{{unread > 0}}" class="tab-badge">{{unread > 99 ? '99+' : unread}}</view>
+    </view>
+    <text class="tab-label {{selected === 2 ? 'is-active' : ''}}">消息</text>
+  </view>
+
+  <!-- 3: 我的与设置 -->
+  <view class="tab-item" data-index="3" data-path="/pages/profile/index" bindtap="onSwitchTab">
+    <image class="tab-icon" src="{{selected === 3 ? '/assets/icons/tab_me_active.png' : '/assets/icons/tab_me.png'}}" mode="aspectFit" />
+    <text class="tab-label {{selected === 3 ? 'is-active' : ''}}">我的</text>
+  </view>
+</view>

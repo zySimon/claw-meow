@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>爪友圈 — 全栈宠物社交社区 (REST API + SQLite)</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/app.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <!-- 桌面端品牌头与「四屏全景 / 双屏同览 / 单机全模块 / SQLite 看板」控制台 -->
+    <header id="desktop-toolbar" class="desktop-toolbar"></header>
+
+    <!-- 核心应用舞台 -->
+    <main id="app-stage" class="app-stage"></main>
+  </div>
+
+  <!-- 闭环抽屉与弹窗挂载层 -->
+  <div id="modal-root"></div>
+
+  <!-- 温和治愈轻提示 Toast -->
+  <div id="zyq-toast" class="zyq-toast" role="status" aria-live="polite"></div>
+
+  <!-- 全栈前端模块按序加载 -->
+  <script src="./js/icons.js"></script>
+  <script src="./js/mockData.js"></script>
+  <script src="./js/apiClient.js"></script>
+  <script src="./js/homeView.js"></script>
+  <script src="./js/nearbyView.js"></script>
+  <script src="./js/eventsView.js"></script>
+  <script src="./js/messagesView.js"></script>
+  <script src="./js/profileView.js"></script>
+  <script src="./js/modals.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<view class="tab-page-wrap nearby-page">
+  <!-- 顶部栏：联动/地图/列表三态切换 -->
+  <view class="nearby-topbar">
+    <view>
+      <text class="t-title">附近宠友</text>
+      <text class="t-muted" style="margin-left:12rpx;">{{currentCity}}·天鹅湖片区</text>
+    </view>
+
+    <view class="seg-group">
+      <view class="seg-item {{viewMode === 'split' ? 'is-active' : ''}}" data-mode="split" bindtap="onSetViewMode">联动</view>
+      <view class="seg-item {{viewMode === 'map' ? 'is-active' : ''}}" data-mode="map" bindtap="onSetViewMode">地图</view>
+      <view class="seg-item {{viewMode === 'list' ? 'is-active' : ''}}" data-mode="list" bindtap="onSetViewMode">列表</view>
+    </view>
+  </view>
+
+  <!-- PRD 硬性隐私保护提示条 -->
+  <view class="privacy-banner">
+    🛡️ 隐私保护已开启：坐标均已随机模糊偏移 200m–500m，不暴露精确门牌
+  </view>
+
+  <!-- 筛选与排序栏 -->
+  <view class="filter-bar">
+    <scroll-view class="species-scroll" scroll-x enable-flex>
+      <view wx:for="{{speciesTabs}}" wx:key="key"
+            class="species-chip {{speciesFilter === item.key ? 'is-active' : ''}}"
+            data-key="{{item.key}}" bindtap="onSetSpecies">
+        {{item.label}}
+      </view>
+    </scroll-view>
+
+    <view class="sort-row">
+      <view class="sort-left">
+        <text class="sort-opt {{sortBy === 'distance' ? 'is-active' : ''}}" data-sort="distance" bindtap="onSetSort">距离排序</text>
+        <text class="t-muted"> · </text>
+        <text class="sort-opt {{sortBy === 'active' ? 'is-active' : ''}}" data-sort="active" bindtap="onSetSort">活跃优先</text>
+      </view>
+      <view class="vaccine-toggle" bindtap="onToggleVaccineOnly">
+        <text>{{vaccineOnly ? '☑' : '☐'}} 仅看已打疫苗</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 微信原生 <map> 组件（真实腾讯地图 + 宠物头像大头针 markers + 200-500m 模糊保护圈 circles） -->
+  <view wx:if="{{viewMode !== 'list'}}" class="map-wrap {{viewMode === 'map' ? 'is-tall' : ''}}">
+    <map id="nearbyMap"
+         class="native-map"
+         latitude="{{mapCenter.lat}}"
+         longitude="{{mapCenter.lng}}"
+         scale="{{mapScale}}"
+         markers="{{markers}}"
+         circles="{{circles}}"
+         show-location
+         bindmarkertap="onMarkerTap">
+    </map>
+
+    <!-- 地图右侧缩放复位工具 -->
+    <view class="map-tools">
+      <view class="map-tool-btn" bindtap="onZoomIn">+</view>
+      <view class="map-tool-btn" bindtap="onZoomOut">−</view>
+      <view class="map-tool-btn" bindtap="onResetCenter">◎</view>
+    </view>
+
+    <!-- 选中宠物底部浮动小卡片 -->
+    <view wx:if="{{selectedPet}}" class="map-hud">
+      <image class="map-hud-avatar" src="{{selectedPet.avatar}}" mode="aspectFill"
+             data-pet-id="{{selectedPet.id}}" bindtap="onOpenPetProfile" />
+      <view class="map-hud-info" data-pet-id="{{selectedPet.id}}" bindtap="onOpenPetProfile">
+        <view class="map-hud-name">
+          <text>{{selectedPet.name}}</text>
+          <text class="{{selectedPet.gender === 'male' ? 'male-txt' : 'female-txt'}}">{{selectedPet.gender === 'male' ? '♂' : '♀'}}</text>
+          <text wx:if="{{selectedPet.isWalkingNow}}" class="walk-live-tag">🌿遛弯中</text>
+        </view>
+        <view class="t-muted">约 {{selectedPet.fuzzyDistanceM}}m · {{selectedPet.walkSpot}}</view>
+      </view>
+      <view class="btn-primary-sm" data-pet-id="{{selectedPet.id}}" bindtap="onOpenWalkSheet">约个遛弯</view>
+    </view>
+  </view>
+
+  <!-- 附近宠友列表（与地图双向滚动高亮联动） -->
+  <scroll-view wx:if="{{viewMode !== 'map'}}"
+               class="nearby-list"
+               scroll-y
+               scroll-with-animation
+               scroll-into-view="{{scrollIntoId}}">
+    <view class="list-count-row">
+      <text>发现附近 <text class="brand-strong">{{nearbyPets.length}}</text> 位毛孩子玩伴</text>
+      <text class="t-muted">点大头针与卡片双向联动</text>
+    </view>
+
+    <view wx:for="{{nearbyPets}}" wx:key="id"
+          id="petcard_{{item.id}}"
+          class="zyq-card nearby-card {{selectedPet && selectedPet.id === item.id ? 'is-selected' : ''}}"
+          data-pet-id="{{item.id}}" bindtap="onFocusPetCard">
+      <view class="nc-top">
+        <view class="nc-avatar-box" data-pet-id="{{item.id}}" catchtap="onOpenPetProfile">
+          <image class="nc-avatar" src="{{item.avatar}}" mode="aspectFill" />
+          <text wx:if="{{item.isWalkingNow}}" class="nc-live-badge">遛弯中</text>
+        </view>
+
+        <view class="nc-main">
+          <view class="nc-title-row">
+            <text class="nc-name" data-pet-id="{{item.id}}" catchtap="onOpenPetProfile">{{item.name}}</text>
+            <text class="badge {{item.gender === 'male' ? 'badge-male' : 'badge-female'}}">{{item.gender === 'male' ? '♂ 公' : '♀ 母'}}</text>
+            <text wx:if="{{item.vaccine_verified}}" class="badge badge-safe">🛡️疫苗认证</text>
+          </view>
+
+          <view class="t-muted nc-meta">{{item.breed}} · {{item.ageText}} · 约{{item.fuzzyDistanceM}}m · {{item.activeMinutesAgo}}分钟前</view>
+
+          <view class="nc-tags">
+            <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="trait-chip">{{tg}}</text>
+          </view>
+        </view>
+
+        <view class="nc-cta">
+          <view class="btn-primary-sm" data-pet-id="{{item.id}}" catchtap="onOpenWalkSheet">约个遛弯</view>
+          <text class="t-muted" style="font-size:21rpx;margin-top:8rpx;">@{{item.ownerName}}</text>
+        </view>
+      </view>
+
+      <view class="nc-mood">
+        <view class="nc-spot">📍 常出没：{{item.walkSpot}}</view>
+        <view class="t-muted">“{{item.statusMood}}”</view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- UX 流程 2：「约个遛弯」轻量邀请卡片抽屉 -->
+  <view wx:if="{{walkSheet.visible}}" class="sheet-mask" bindtap="onCloseWalkSheet">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="sheet-bar"></view>
+
+      <!-- 发送前表单 -->
+      <block wx:if="{{!walkSheet.sentResult}}">
+        <view class="sheet-head">
+          <view class="walk-target-row">
+            <image class="walk-target-img" src="{{walkSheet.targetPet.avatar}}" mode="aspectFill" />
+            <view>
+              <view class="t-subtitle">约「{{walkSheet.targetPet.name}}」一起遛弯</view>
+              <view class="t-muted">{{walkSheet.targetPet.breed}} · 约{{walkSheet.targetPet.fuzzyDistanceM}}m · ✓ 已打疫苗</view>
+            </view>
+          </view>
+          <view class="sheet-close-btn" bindtap="onCloseWalkSheet">✕</view>
+        </view>
+
+        <view class="form-sec">
+          <view class="form-lbl">1. 选择我家出场毛孩子</view>
+          <view class="chip-row">
+            <view wx:for="{{myPets}}" wx:key="id"
+                  class="opt-pill {{walkSheet.myPetId === item.id ? 'is-selected' : ''}}"
+                  data-pet-id="{{item.id}}" bindtap="onPickWalkMyPet">
+              🐾 {{item.name}}
+            </view>
+          </view>
+        </view>
+
+        <view class="form-sec">
+          <view class="form-lbl">2. 选择约遛时间</view>
+          <view class="chip-row">
+            <view wx:for="{{timeOptions}}" wx:key="*this"
+                  class="opt-pill {{walkSheet.walkTime === item ? 'is-selected' : ''}}"
+                  data-time="{{item}}" bindtap="onPickWalkTime">
+              {{item}}
+            </view>
+          </view>
+        </view>
+
+        <view class="form-sec">
+          <view class="form-lbl">3. 选择公园草坪地点</view>
+          <view wx:for="{{parks}}" wx:key="id"
+                class="park-row {{walkSheet.walkPark === item.name ? 'is-selected' : ''}}"
+                data-park="{{item.name}}" bindtap="onPickWalkPark">
+            <text>📍 {{item.name}}（{{item.tag}}）</text>
+            <text class="t-muted">{{item.distance}}</text>
+          </view>
+        </view>
+
+        <view class="form-sec">
+          <view class="form-lbl">4. 暖心附言</view>
+          <textarea class="warm-textarea" value="{{walkSheet.note}}" bindinput="onWalkNoteInput" />
+        </view>
+
+        <view class="btn-primary" bindtap="onSubmitWalkInvite">🐾 发送约遛卡片（并订阅微信通知）</view>
+      </block>
+
+      <!-- 发送成功后的 UX 接受/婉拒双分支闭环体验 -->
+      <block wx:else>
+        <view class="sent-ok-head">🐾 约遛卡片已投递至对方「消息中心 - 私聊」</view>
+        <view class="zyq-card sent-ticket">
+          <view class="t-subtitle" style="margin-bottom:10rpx;">{{walkSheet.sentResult.myPetName}} ──约遛──► {{walkSheet.targetPet.name}}</view>
+          <view class="t-body">🕒 时间：{{walkSheet.sentResult.walkTime}}</view>
+          <view class="t-body">📍 地点：{{walkSheet.sentResult.walkPark}}</view>
+          <view class="t-muted" style="margin-top:8rpx;">💬 “{{walkSheet.sentResult.note}}”</view>
+
+          <view wx:if="{{walkSheet.sentResult.simReply === 'accepted'}}" class="sim-banner is-ok">
+            🎉 对方已点击「接受」！已自动开启私聊并生成日程提醒。
+          </view>
+          <view wx:elif="{{walkSheet.sentResult.simReply === 'declined'}}" class="sim-banner is-gentle">
+            🌤️ 温和回执：对方该时段暂不方便，期待下次草坪偶遇~
+          </view>
+          <view wx:else class="sim-btns">
+            <view class="sim-btn-ok" data-reply="accepted" bindtap="onSimWalkReply">✓ 模拟对方「接受」</view>
+            <view class="sim-btn-no" data-reply="declined" bindtap="onSimWalkReply">✕ 模拟对方「婉拒」</view>
+          </view>
+        </view>
+
+        <view class="sent-actions">
+          <view class="btn-warm-ghost" style="flex:1;height:82rpx;" bindtap="onGoToChatFromWalk">进入私聊查看</view>
+          <view class="btn-primary" style="flex:1;height:82rpx;" bindtap="onCloseWalkSheet">完成</view>
+        </view>
+      </block>
+    </view>
+  </view>
+</view>

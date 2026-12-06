@@ -1,0 +1,80 @@
+<view class="chat-page">
+  <!-- 顶部身份与合规操作条 -->
+  <view class="chat-subbar">
+    <text class="t-muted">正在以「{{activePet.name}}」身份对话</text>
+    <view wx:if="{{!conv.isGroup && conv.targetPetId}}" class="chat-top-links">
+      <text bindtap="onViewTargetProfile">看TA档案</text>
+      <text> · </text>
+      <text bindtap="onReportUser">举报</text>
+      <text> · </text>
+      <text style="color:#C2185B;" bindtap="onBlockUser">拉黑</text>
+    </view>
+  </view>
+
+  <!-- 置顶约遛日程提醒横幅 -->
+  <view wx:if="{{conv.scheduleBanner}}" class="schedule-bar">{{conv.scheduleBanner}}</view>
+
+  <!-- 消息滚动区 -->
+  <scroll-view class="msg-scroller" scroll-y scroll-with-animation scroll-into-view="{{bottomAnchor}}">
+    <view wx:for="{{conv.messages}}" wx:key="id"
+          id="msg_{{index}}"
+          class="bubble-row {{item.sender === 'me' ? 'is-me' : 'is-them'}}">
+      <image class="bubble-avatar" src="{{item.sender === 'me' ? activePet.avatar : conv.avatar}}" mode="aspectFill" />
+
+      <view class="bubble-col">
+        <view wx:if="{{conv.isGroup && item.sender !== 'me' && item.senderName}}" class="sender-tag">{{item.senderName}}</view>
+        <view wx:if="{{item.sender === 'me' && item.myPetName}}" class="sender-tag is-right">出场：{{item.myPetName}}</view>
+
+        <!-- 1. 文字消息 -->
+        <view wx:if="{{item.msg_type === 'text'}}" class="txt-bubble">{{item.content}}</view>
+
+        <!-- 2. 图片消息 -->
+        <image wx:elif="{{item.msg_type === 'image'}}"
+               class="img-bubble" src="{{item.imageUrl}}" mode="aspectFill"
+               data-url="{{item.imageUrl}}" bindtap="onPreviewChatImg" />
+
+        <!-- 3. 位置卡片 -->
+        <view wx:elif="{{item.msg_type === 'location'}}" class="loc-bubble">
+          <view class="loc-head">📍 位置分享</view>
+          <view class="loc-name">{{item.locationName}}</view>
+          <view class="t-muted">{{item.distance || '点击查看公园草坪点'}}</view>
+        </view>
+
+        <!-- 4. 约遛邀请卡片（支持直接点击接受 / 婉拒） -->
+        <view wx:elif="{{item.msg_type === 'walk_invite'}}" class="walk-bubble">
+          <view class="wb-title">🐾 约个遛弯邀请卡</view>
+          <view class="wb-line">🕒 时间：{{item.walkTime}}</view>
+          <view class="wb-line">📍 地点：{{item.walkLocation}}</view>
+          <view class="wb-note">“{{item.note}}”</view>
+
+          <view wx:if="{{item.inviteStatus === 'pending' && item.sender !== 'me'}}" class="wb-btns">
+            <view class="wb-btn-ok" data-msg-id="{{item.id}}" data-reply="accepted" bindtap="onDecideInvite">✓ 接受</view>
+            <view class="wb-btn-no" data-msg-id="{{item.id}}" data-reply="declined" bindtap="onDecideInvite">✕ 婉拒</view>
+          </view>
+          <view wx:else class="wb-status">
+            {{item.inviteStatus === 'accepted' ? '✓ 已接受 · 日程已同步' : (item.inviteStatus === 'declined' ? '🌤️ 对方该时段暂不方便' : '⏳ 等待对方确认')}}
+          </view>
+        </view>
+
+        <view class="time-txt {{item.sender === 'me' ? 'is-right' : ''}}">{{item.created_at}}</view>
+      </view>
+    </view>
+    <view id="msg_bottom_end" style="height:24rpx;"></view>
+  </scroll-view>
+
+  <!-- 底部输入与多媒体工具栏 -->
+  <view class="composer-dock">
+    <view class="tool-strip">
+      <view class="tool-pill" bindtap="onSendAlbumPhoto">📷 相册发萌照</view>
+      <view class="tool-pill" bindtap="onSendParkLocation">📍 发草坪定位</view>
+      <view wx:if="{{!conv.isGroup && conv.targetPetId}}" class="tool-pill is-accent" bindtap="onQuickWalkCard">🐾 发约遛卡</view>
+    </view>
+
+    <view class="input-row">
+      <input class="chat-input" value="{{draftText}}" confirm-type="send"
+             placeholder="以「{{activePet.name}}」发消息..."
+             bindinput="onDraftInput" bindconfirm="onSendText" />
+      <view class="send-btn" bindtap="onSendText">发送</view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,239 @@
+<view class="tab-page-wrap">
+  <!-- 顶部栏：城市切换 + 关注/推荐/热门 Tab + 搜索 -->
+  <view class="home-topbar">
+    <view class="city-pill" bindtap="onPickCity">
+      <text class="city-pin">📍</text>
+      <text class="city-txt">{{locationGranted ? currentCity : '热门城市'}}</text>
+      <text class="city-arrow">▾</text>
+    </view>
+
+    <view class="feed-tabs">
+      <view class="feed-tab {{feedTab === 'follow' ? 'is-active' : ''}}" data-tab="follow" bindtap="onSwitchFeedTab">关注</view>
+      <view class="feed-tab {{feedTab === 'recommend' ? 'is-active' : ''}}" data-tab="recommend" bindtap="onSwitchFeedTab">推荐</view>
+      <view class="feed-tab {{feedTab === 'hot' ? 'is-active' : ''}}" data-tab="hot" bindtap="onSwitchFeedTab">热门</view>
+    </view>
+
+    <view class="search-btn {{searchOpen ? 'is-active' : ''}}" bindtap="onToggleSearch">🔍</view>
+  </view>
+
+  <!-- 全局搜索抽屉 -->
+  <view wx:if="{{searchOpen}}" class="search-panel">
+    <view class="search-input-box">
+      <text class="search-icon">🔍</text>
+      <input class="search-field" value="{{searchQuery}}" placeholder="搜品种、天鹅湖约遛、养宠经验..." bindinput="onSearchInput" />
+      <text wx:if="{{searchQuery}}" class="search-clear" bindtap="onClearSearch">清除</text>
+    </view>
+    <view class="hot-kw-row">
+      <text class="t-muted">热搜：</text>
+      <view wx:for="{{hotKeywords}}" wx:key="*this" class="hot-kw-tag" data-kw="{{item}}" bindtap="onTapHotKw">{{item}}</view>
+    </view>
+  </view>
+
+  <view class="home-main">
+    <!-- 双身份架构快捷切换胶囊条 -->
+    <view class="identity-bar" bindtap="onOpenPetSwitcher">
+      <view class="identity-left">
+        <view class="avatar-stack">
+          <image wx:for="{{myPets}}" wx:key="id" src="{{item.avatar}}" mode="aspectFill"
+                 class="stack-avatar {{item.id === activePet.id ? 'is-current' : ''}}" />
+        </view>
+        <view class="identity-texts">
+          <view class="identity-line1">
+            正在以 <text class="identity-pet">{{activePet.name}}</text>
+            <text class="{{activePet.gender === 'male' ? 'male-txt' : 'female-txt'}}">{{activePet.gender === 'male' ? '♂' : '♀'}}</text>
+            身份逛社区
+          </view>
+          <view class="t-muted">已绑 {{myPets.length}} 只毛孩子 · {{backendOnline ? '🟢 SQLite实时同步' : '本地持久化模式'}}</view>
+        </view>
+      </view>
+      <view class="switch-pill">⇄ 切换</view>
+    </view>
+
+    <!-- 活动社群 & 遛宠组队快捷金刚区 -->
+    <view class="portal-grid">
+      <view class="zyq-card portal-card" bindtap="onGoEvents">
+        <view class="portal-title">🎪 活动社群</view>
+        <view class="t-muted">草坪奔跑会 · 合肥金毛群</view>
+      </view>
+      <view class="zyq-card portal-card" bindtap="onGoWalkTeam">
+        <view class="portal-title">
+          <text>🚩 遛宠组队</text>
+          <text class="portal-hot">热招</text>
+        </view>
+        <view class="t-muted">周六天鹅湖草坪遛狗局 ›</view>
+      </view>
+    </view>
+
+    <!-- 话题胶囊横滑栏 -->
+    <scroll-view class="topic-scroll" scroll-x enable-flex>
+      <view wx:for="{{topics}}" wx:key="*this"
+            class="topic-chip {{topicFilter === item ? 'is-active' : ''}}"
+            data-topic="{{item}}" bindtap="onSelectTopic">
+        {{item === '全部' ? '✨ 全部动态' : '#' + item}}
+      </view>
+    </scroll-view>
+
+    <!-- 社区动态流列表 -->
+    <view wx:if="{{posts.length === 0}}" class="zyq-card empty-box">
+      <view class="empty-emoji">🐾</view>
+      <view class="t-subtitle">暂无匹配的毛孩子动态</view>
+      <view class="t-muted" style="margin-top:8rpx;">换个话题或查看全部推荐吧~</view>
+      <view class="btn-primary-sm" style="margin-top:20rpx;" bindtap="onResetFilters">重置筛选</view>
+    </view>
+
+    <view wx:for="{{posts}}" wx:key="id" class="zyq-card post-card">
+      <!-- 头部：点击头像直达宠物档案页 -->
+      <view class="post-head">
+        <view class="post-avatar-box" data-pet-id="{{item.pet.id}}" bindtap="onOpenPetProfile">
+          <image class="post-avatar" src="{{item.pet.avatar}}" mode="aspectFill" />
+          <view wx:if="{{item.pet.vaccine_verified}}" class="v-dot">✓</view>
+        </view>
+
+        <view class="post-author" data-pet-id="{{item.pet.id}}" bindtap="onOpenPetProfile">
+          <view class="post-name-row">
+            <text class="post-petname">{{item.pet.name}}</text>
+            <text class="badge {{item.pet.gender === 'male' ? 'badge-male' : 'badge-female'}}">{{item.pet.gender === 'male' ? '♂ 弟弟' : '♀ 妹妹'}}</text>
+            <text wx:if="{{item.pet.vaccine_verified}}" class="badge badge-safe">🛡️已打疫苗</text>
+          </view>
+          <view class="t-muted post-sub">{{item.pet.breed}} · {{item.pet.ageText}} · @{{item.ownerName}} · {{item.created_text}}</view>
+        </view>
+
+        <view wx:if="{{item.isMine}}" class="badge badge-warm">我的</view>
+        <view wx:else class="follow-btn {{item.pet.followed ? 'is-followed' : ''}}"
+              data-pet-id="{{item.pet.id}}" catchtap="onToggleFollow">
+          {{item.pet.followed ? '已关注' : '+ 关注'}}
+        </view>
+      </view>
+
+      <!-- 正文与话题 -->
+      <view class="post-content t-body">{{item.content}}</view>
+      <view class="post-topics">
+        <text wx:for="{{item.topic_tags}}" wx:for-item="tg" wx:key="*this"
+              class="post-topic-tag" data-topic="{{tg}}" bindtap="onSelectTopic">#{{tg}}</text>
+      </view>
+
+      <!-- 短视频卡片 或 多图网格 -->
+      <view wx:if="{{item.media_type === 'video'}}" class="video-card" data-post-id="{{item.id}}" bindtap="onToggleVideo">
+        <image class="video-cover {{playingVideoId === item.id ? 'is-zooming' : ''}}" src="{{item.media_urls[0]}}" mode="aspectFill" />
+        <view class="video-mask">
+          <text class="video-badge">🎬 短视频动态</text>
+          <view class="video-play-circle">{{playingVideoId === item.id ? '❚❚' : '▶'}}</view>
+          <text class="video-dur">{{playingVideoId === item.id ? '播放中 · 点击暂停' : item.video_duration}}</text>
+        </view>
+      </view>
+
+      <view wx:elif="{{item.media_urls.length > 0}}"
+            class="media-grid {{item.media_urls.length === 1 ? 'grid-1' : 'grid-2'}}">
+        <image wx:for="{{item.media_urls}}" wx:for-item="imgUrl" wx:key="*this"
+               src="{{imgUrl}}" mode="aspectFill" class="media-img"
+               data-urls="{{item.media_urls}}" data-current="{{imgUrl}}" bindtap="onPreviewImage" />
+      </view>
+
+      <!-- LBS 打卡与快捷约遛 -->
+      <view wx:if="{{item.location_name}}" class="lbs-row">
+        <view class="lbs-pill" data-pet-id="{{item.pet.id}}" bindtap="onJumpNearby">
+          <text class="lbs-pin">📍</text>
+          <text class="lbs-txt">{{item.location_name}} {{item.distance_text ? '· 约' + item.distance_text : ''}}</text>
+        </view>
+        <view wx:if="{{!item.isMine}}" class="lbs-walk-btn" data-pet-id="{{item.pet.id}}" bindtap="onJumpNearbyWalk">
+          🐾 约TA遛弯
+        </view>
+      </view>
+
+      <!-- 底部四维互动栏 -->
+      <view class="post-actions">
+        <view class="act-item {{item.liked ? 'is-liked' : ''}}" data-post-id="{{item.id}}" bindtap="onToggleLike">
+          <text>{{item.liked ? '❤️' : '🤍'}}</text>
+          <text>{{item.like_count}}</text>
+        </view>
+
+        <view class="act-item {{expandedPostId === item.id ? 'is-open' : ''}}" data-post-id="{{item.id}}" bindtap="onToggleComments">
+          <text>💬</text>
+          <text>{{item.totalCommentCount > 0 ? item.totalCommentCount : '评论'}}</text>
+        </view>
+
+        <view class="act-item {{item.collected ? 'is-saved' : ''}}" data-post-id="{{item.id}}" bindtap="onToggleCollect">
+          <text>{{item.collected ? '⭐' : '☆'}}</text>
+          <text>{{item.collect_count}}</text>
+        </view>
+
+        <button class="act-item share-native-btn" open-type="share" data-post-id="{{item.id}}" data-title="{{item.content}}">
+          <text>↗</text>
+          <text>{{item.share_count}}</text>
+        </button>
+      </view>
+
+      <!-- 展开评论区（含一级评论与二级楼中楼回复） -->
+      <view wx:if="{{expandedPostId === item.id}}" class="comment-box">
+        <view class="comment-box-head">
+          <text class="comment-title">全部互动 ({{item.totalCommentCount}})</text>
+          <text wx:if="{{replyTarget && replyTarget.postId === item.id}}" class="cancel-reply" bindtap="onCancelReply">
+            取消回复 @{{replyTarget.petName}}
+          </text>
+        </view>
+
+        <view wx:for="{{item.comments}}" wx:for-item="cm" wx:key="id" class="cm-row">
+          <image class="cm-avatar" src="{{cm.pet_avatar}}" mode="aspectFill"
+                 data-pet-id="{{cm.pet_id}}" bindtap="onOpenPetProfile" />
+          <view class="cm-main">
+            <view class="cm-meta">
+              <text class="cm-name" data-pet-id="{{cm.pet_id}}" bindtap="onOpenPetProfile">{{cm.pet_name}}</text>
+              <text class="{{cm.pet_gender === 'male' ? 'male-txt' : 'female-txt'}}">{{cm.pet_gender === 'male' ? '♂' : '♀'}}</text>
+              <text class="t-muted">{{cm.time}}</text>
+              <text class="cm-reply-link" data-post-id="{{item.id}}" data-cm-id="{{cm.id}}" data-pet-name="{{cm.pet_name}}" bindtap="onStartReply">回复</text>
+            </view>
+            <view class="cm-text">{{cm.content}}</view>
+
+            <!-- 二级楼中楼回复 -->
+            <view wx:if="{{cm.replies && cm.replies.length > 0}}" class="sub-replies">
+              <view wx:for="{{cm.replies}}" wx:for-item="rp" wx:key="id" class="sub-reply-line">
+                <text class="cm-name" data-pet-id="{{rp.pet_id}}" bindtap="onOpenPetProfile">{{rp.pet_name}}</text>
+                <text class="t-muted"> 回复 </text>
+                <text class="reply-at">@{{rp.reply_to}}：</text>
+                <text>{{rp.content}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 评论输入框 -->
+        <view class="cm-composer">
+          <input class="cm-input" value="{{commentDraft}}"
+                 placeholder="{{replyTarget && replyTarget.postId === item.id ? '以「' + activePet.name + '」回复 @' + replyTarget.petName : '以「' + activePet.name + '」夸夸毛孩子...'}}"
+                 bindinput="onCommentInput" />
+          <view class="cm-send-btn" data-post-id="{{item.id}}" bindtap="onSubmitComment">发送</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 双身份切换与 30 秒极速建档弹窗 -->
+  <view wx:if="{{showPetSheet}}" class="sheet-mask" bindtap="onCloseSheets">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="sheet-bar"></view>
+      <view class="sheet-head">
+        <view>
+          <view class="t-subtitle">切换出场毛孩子身份</view>
+          <view class="t-muted">发动态、评论、约遛均以所选毛孩子名片出场</view>
+        </view>
+        <view class="sheet-close-btn" bindtap="onCloseSheets">✕</view>
+      </view>
+
+      <view wx:for="{{myPets}}" wx:key="id"
+            class="pet-switch-row {{item.id === activePet.id ? 'is-selected' : ''}}"
+            data-pet-id="{{item.id}}" bindtap="onSelectActivePet">
+        <image class="pet-switch-img" src="{{item.avatar}}" mode="aspectFill" />
+        <view class="pet-switch-info">
+          <view class="pet-switch-title">
+            <text>{{item.name}}</text>
+            <text class="badge {{item.gender === 'male' ? 'badge-male' : 'badge-female'}}">{{item.gender === 'male' ? '♂ 弟弟' : '♀ 妹妹'}}</text>
+          </view>
+          <view class="t-muted">{{item.breed}} · {{item.ageText}}</view>
+        </view>
+        <text class="pet-switch-status">{{item.id === activePet.id ? '当前出场' : '切换'}}</text>
+      </view>
+
+      <view class="dashed-add-btn" bindtap="onGoCreatePet">+ 添加新毛孩子档案（30秒极速建档）</view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,134 @@
+/* ==========================================================================
+   爪友圈 (PawCircle) — 视觉设计规范 Design Tokens
+   严格遵循 PRD 第一章视觉规范：暖橙治愈系，暖深棕替代纯黑，奶油白替代刺眼纯白
+   ========================================================================== */
+
+:root {
+  /* 1. 品牌主色（活力暖橙）— 主按钮、底部中心爪印发布键、选中态 Tab、未读角标 */
+  --brand-primary: #FF7A3D;
+  --brand-primary-hover: #F36B2C;
+  --brand-primary-light: #FF9462;
+  --brand-primary-glow: rgba(255, 122, 61, 0.26);
+  --brand-primary-soft-ring: rgba(255, 122, 61, 0.14);
+
+  /* 2. 辅助暖色（浅杏橘）— 选中标签底色、消息顶部图标底圆、个人页顶部渐变 */
+  --warm-tint-100: #FFF3E8;
+  --warm-tint-200: #FFE4CC;
+  --warm-gradient-header: linear-gradient(165deg, #FF854D 0%, #FF9F68 52%, #FFF3E8 100%);
+  --warm-gradient-btn: linear-gradient(135deg, #FF874F 0%, #FF7A3D 100%);
+
+  /* 3. 页面背景（奶油白 / 暖灰白）— 全局页面底色，营造柔和治愈感 */
+  --bg-page-cream: #FFF9F3;
+  --bg-page-neutral: #F8F7F5;
+  --bg-stage-backdrop: #FDF6EC;
+
+  /* 4. 卡片容器 — #FFFFFF + 圆角 16px + 柔影 0 4px 16px rgba(255,122,61,0.06) */
+  --bg-card: #FFFFFF;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --shadow-card: 0 4px 16px rgba(255, 122, 61, 0.06);
+  --shadow-card-active: 0 8px 24px rgba(255, 122, 61, 0.14);
+  --shadow-float: 0 6px 20px rgba(255, 122, 61, 0.30);
+  --border-warm-subtle: rgba(44, 38, 35, 0.06);
+  --border-warm-accent: rgba(255, 122, 61, 0.22);
+
+  /* 5. 状态标签色 — 疫苗认证、牵绳要求、宠物性别标识 */
+  --tag-safe-bg: #E8F5E9;
+  --tag-safe-text: #2E7D32;
+  --tag-male-bg: #E3F2FD;
+  --tag-male-text: #1565C0;
+  --tag-female-bg: #FCE4EC;
+  --tag-female-text: #C2185B;
+
+  /* 6. 字体层级 — 暖深棕替代纯黑，视觉更温和 */
+  --text-title: #2C2623;       /* 标题 18px Bold */
+  --text-body: #4A423E;        /* 正文 14px Regular */
+  --text-muted: #9A908A;       /* 辅助信息 12px */
+  --text-on-brand: #FFFFFF;
+
+  --fs-title: 18px;
+  --fs-subtitle: 15px;
+  --fs-body: 14px;
+  --fs-caption: 12px;
+  --fs-micro: 11px;
+
+  --font-sans: "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont,
+               "Noto Sans SC", "Microsoft YaHei", sans-serif;
+
+  /* 手机视口壳尺寸（桌面预览模式） */
+  --phone-width: 392px;
+  --phone-height: 836px;
+}
+
+/* 基础排版规范工具类 */
+.zyq-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  color: var(--text-title);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.zyq-body {
+  font-size: var(--fs-body);
+  font-weight: 400;
+  color: var(--text-body);
+  line-height: 1.6;
+}
+
+.zyq-muted {
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* 状态标签通用原子类 */
+.zyq-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.zyq-badge--safe {
+  background: var(--tag-safe-bg);
+  color: var(--tag-safe-text);
+}
+
+.zyq-badge--male {
+  background: var(--tag-male-bg);
+  color: var(--tag-male-text);
+}
+
+.zyq-badge--female {
+  background: var(--tag-female-bg);
+  color: var(--tag-female-text);
+}
+
+.zyq-badge--warm {
+  background: var(--warm-tint-100);
+  color: var(--brand-primary);
+}
+
+.zyq-badge--warm-strong {
+  background: var(--warm-tint-200);
+  color: #D8571C;
+}
+
+/* 标准卡片容器 */
+.zyq-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border: 1px solid rgba(255, 122, 61, 0.05);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -1,0 +1,19 @@
+/* 爪友圈 WXS 视图层辅助函数（严格遵循微信小程序 WXS ES5 语法规范） */
+function contains(arr, val) {
+  if (!arr || !arr.length) return false;
+  for (var i = 0; i < arr.length; i++) {
+    if (arr[i] === val) return true;
+  }
+  return false;
+}
+
+function sliceText(str, maxLen) {
+  if (!str) return '';
+  if (str.length <= maxLen) return str;
+  return str.substring(0, maxLen) + '...';
+}
+
+module.exports = {
+  contains: contains,
+  sliceText: sliceText
+};

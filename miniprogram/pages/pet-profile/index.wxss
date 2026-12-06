@@ -1,0 +1,270 @@
+.profile-doc-page {
+  padding: 20rpx 24rpx calc(140rpx + env(safe-area-inset-bottom));
+}
+
+.doc-hero-card {
+  padding: 28rpx;
+}
+
+.doc-top-row {
+  display: flex;
+  gap: 24rpx;
+}
+
+.doc-avatar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.doc-avatar {
+  width: 140rpx;
+  height: 140rpx;
+  border-radius: 36rpx;
+}
+
+.vaccine-pill {
+  margin-top: 10rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 10rpx;
+  background: #E8F5E9;
+  color: #2E7D32;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.doc-meta {
+  flex: 1;
+}
+
+.doc-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.doc-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+
+.doc-bio {
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 20rpx;
+  background: #FFF9F3;
+  font-size: 26rpx;
+  color: #4A423E;
+}
+
+.doc-tags {
+  margin-top: 16rpx;
+}
+
+.owner-strip {
+  margin-top: 22rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid rgba(44, 38, 35, 0.06);
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.owner-img {
+  width: 66rpx;
+  height: 66rpx;
+  border-radius: 50%;
+}
+
+.owner-texts {
+  flex: 1;
+}
+
+.owner-name {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #2C2623;
+}
+
+.safety-links {
+  margin-top: 16rpx;
+  text-align: right;
+  font-size: 22rpx;
+  color: #9A908A;
+}
+
+/* 相亲交友卡工坊 */
+.poster-panel {
+  margin-top: 22rpx;
+  padding: 24rpx;
+}
+
+.poster-preview {
+  padding: 22rpx;
+  border-radius: 28rpx;
+}
+
+.poster-bg-warm { background: linear-gradient(160deg, #FF8E53 0%, #FFE4CC 100%); }
+.poster-bg-meadow { background: linear-gradient(160deg, #5BA36B 0%, #DCECD5 100%); }
+.poster-bg-blossom { background: linear-gradient(160deg, #F07A9E 0%, #FCE4EC 100%); }
+
+.poster-top-line {
+  display: flex;
+  justify-content: space-between;
+  color: #FFFFFF;
+  font-size: 22rpx;
+  font-weight: 700;
+  margin-bottom: 14rpx;
+}
+
+.poster-photo {
+  width: 100%;
+  height: 300rpx;
+  border-radius: 24rpx 24rpx 0 0;
+  display: block;
+}
+
+.poster-white-box {
+  background: #FFFFFF;
+  padding: 22rpx;
+  border-radius: 0 0 24rpx 24rpx;
+}
+
+.poster-sub {
+  font-size: 24rpx;
+  color: #FF7A3D;
+  font-weight: 600;
+  margin-top: 4rpx;
+}
+
+.poster-quote {
+  margin-top: 12rpx;
+  font-size: 25rpx;
+  color: #4A423E;
+}
+
+.poster-foot {
+  margin-top: 16rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx dashed rgba(44, 38, 35, 0.14);
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #FF7A3D;
+}
+
+.theme-row {
+  margin-top: 18rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.theme-chip {
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: #FFF9F3;
+  font-size: 23rpx;
+  color: #4A423E;
+}
+
+.theme-chip.is-on {
+  background: #FFF3E8;
+  color: #FF7A3D;
+  border: 2rpx solid #FF7A3D;
+  font-weight: 700;
+}
+
+.poster-btns {
+  display: flex;
+  gap: 16rpx;
+}
+
+/* 动态与相册双 Tab */
+.sub-tabs {
+  display: flex;
+  gap: 36rpx;
+  margin: 26rpx 8rpx 16rpx;
+}
+
+.sub-tab {
+  padding-bottom: 8rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #9A908A;
+}
+
+.sub-tab.is-active {
+  color: #FF7A3D;
+  border-bottom: 5rpx solid #FF7A3D;
+}
+
+.mini-post {
+  padding: 18rpx;
+  display: flex;
+  gap: 18rpx;
+  margin-bottom: 16rpx;
+}
+
+.mini-post-img {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 18rpx;
+}
+
+.mini-post-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.mini-post-txt {
+  font-size: 26rpx;
+  color: #2C2623;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.album-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.album-img {
+  width: calc(33.33% - 10rpx);
+  height: 210rpx;
+  border-radius: 20rpx;
+}
+
+.empty-mini {
+  padding: 40rpx;
+  text-align: center;
+  color: #9A908A;
+}
+
+.doc-bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.98);
+  border-top: 1rpx solid rgba(44, 38, 35, 0.08);
+  display: flex;
+  gap: 18rpx;
+  z-index: 60;
+}
+
+.offscreen-canvas {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 360px;
+  height: 490px;
+}

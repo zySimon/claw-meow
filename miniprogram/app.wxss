@@ -1,0 +1,252 @@
+/* ==========================================================================
+   爪友圈 (PawCircle) — 微信小程序全局视觉规范 app.wxss
+   严格遵循规范项：
+   品牌主色 #FF7A3D | 辅助暖色 #FFF3E8 / #FFE4CC | 页面背景 #FFF9F3 / #F8F7F5
+   卡片容器 #FFFFFF + 32rpx(16px)圆角 + 0 8rpx 32rpx rgba(255,122,61,0.06)
+   状态标签 #E8F5E9/#2E7D32(绿) | #E3F2FD/#1565C0(蓝) | #FCE4EC/#C2185B(粉)
+   字体层级 36rpx Bold #2C2623 | 28rpx Regular #4A423E | 24rpx #9A908A
+   ========================================================================== */
+
+page {
+  --brand: #FF7A3D;
+  --brand-dark: #F06829;
+  --warm-100: #FFF3E8;
+  --warm-200: #FFE4CC;
+  --bg-cream: #FFF9F3;
+  --bg-neutral: #F8F7F5;
+  --card-bg: #FFFFFF;
+  --text-title: #2C2623;
+  --text-body: #4A423E;
+  --text-muted: #9A908A;
+
+  --safe-bg: #E8F5E9;
+  --safe-text: #2E7D32;
+  --male-bg: #E3F2FD;
+  --male-text: #1565C0;
+  --female-bg: #FCE4EC;
+  --female-text: #C2185B;
+
+  background-color: #FFF9F3;
+  color: #4A423E;
+  font-size: 28rpx;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+  line-height: 1.55;
+}
+
+view, scroll-view, swiper, input, textarea, label, navigator, image {
+  box-sizing: border-box;
+}
+
+/* 去除小程序原生 button 默认灰框与伪元素边框 */
+button {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  line-height: 1.4;
+  font-size: 28rpx;
+  color: inherit;
+  box-sizing: border-box;
+}
+
+button::after {
+  border: none;
+}
+
+/* 留出底部自定义凸起爪印 TabBar 安全间距 */
+.tab-page-wrap {
+  min-height: 100vh;
+  padding-bottom: calc(156rpx + env(safe-area-inset-bottom));
+  background: #FFF9F3;
+}
+
+.sub-page-wrap {
+  min-height: 100vh;
+  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+  background: #FFF9F3;
+}
+
+/* 标准卡片容器：#FFFFFF + 圆角 16px(32rpx) + 柔影 */
+.zyq-card {
+  background: #FFFFFF;
+  border-radius: 32rpx;
+  box-shadow: 0 8rpx 32rpx rgba(255, 122, 61, 0.06);
+  border: 1rpx solid rgba(255, 122, 61, 0.06);
+}
+
+/* 字体层级 */
+.t-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #2C2623;
+}
+
+.t-subtitle {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #2C2623;
+}
+
+.t-body {
+  font-size: 28rpx;
+  font-weight: 400;
+  color: #4A423E;
+}
+
+.t-muted {
+  font-size: 24rpx;
+  color: #9A908A;
+}
+
+/* 状态色标胶囊 */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4rpx 14rpx;
+  border-radius: 12rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.badge-safe {
+  background: #E8F5E9;
+  color: #2E7D32;
+}
+
+.badge-male {
+  background: #E3F2FD;
+  color: #1565C0;
+}
+
+.badge-female {
+  background: #FCE4EC;
+  color: #C2185B;
+}
+
+.badge-warm {
+  background: #FFF3E8;
+  color: #FF7A3D;
+}
+
+.trait-chip {
+  display: inline-block;
+  padding: 5rpx 14rpx;
+  border-radius: 12rpx;
+  background: #FFF3E8;
+  color: #8A4F2B;
+  font-size: 22rpx;
+  margin-right: 10rpx;
+  margin-bottom: 8rpx;
+}
+
+/* 通用活力暖橙主按钮 */
+.btn-primary {
+  width: 100%;
+  height: 86rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #FF8A52 0%, #FF7A3D 100%);
+  color: #FFFFFF;
+  font-size: 30rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10rpx 28rpx rgba(255, 122, 61, 0.28);
+}
+
+.btn-primary-sm {
+  padding: 12rpx 26rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #FF8A52 0%, #FF7A3D 100%);
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6rpx 18rpx rgba(255, 122, 61, 0.24);
+}
+
+.btn-warm-ghost {
+  padding: 12rpx 26rpx;
+  border-radius: 999rpx;
+  background: #FFF3E8;
+  color: #FF7A3D;
+  font-size: 24rpx;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 底部抽屉遮罩通用样式 */
+.sheet-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(44, 38, 35, 0.48);
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.sheet-panel {
+  background: #FFF9F3;
+  border-radius: 40rpx 40rpx 0 0;
+  padding: 20rpx 30rpx calc(36rpx + env(safe-area-inset-bottom));
+  max-height: 82vh;
+  overflow-y: auto;
+}
+
+.sheet-bar {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 99rpx;
+  background: rgba(44, 38, 35, 0.16);
+  margin: 0 auto 20rpx;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22rpx;
+}
+
+.sheet-close-btn {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #4A423E;
+  font-size: 30rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 表单输入通用 */
+.warm-input {
+  width: 100%;
+  height: 78rpx;
+  padding: 0 22rpx;
+  border-radius: 20rpx;
+  background: #FFFFFF;
+  border: 2rpx solid rgba(44, 38, 35, 0.08);
+  font-size: 27rpx;
+  color: #2C2623;
+}
+
+.warm-textarea {
+  width: 100%;
+  min-height: 140rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 20rpx;
+  background: #FFFFFF;
+  border: 2rpx solid rgba(44, 38, 35, 0.08);
+  font-size: 27rpx;
+  color: #2C2623;
+}
