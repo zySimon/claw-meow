@@ -267,5 +267,17 @@ App({
       }
     }
     return '';
+  },
+
+  navigateBackSafe(fallbackTab) {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages.length > 1) {
+      wx.navigateBack({
+        delta: 1,
+        fail: () => wx.switchTab({ url: fallbackTab || '/pages/home/index' })
+      });
+    } else {
+      wx.switchTab({ url: fallbackTab || '/pages/home/index' });
+    }
   }
 });

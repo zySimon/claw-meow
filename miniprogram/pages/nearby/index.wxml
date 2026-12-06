@@ -1,9 +1,14 @@
 <view class="tab-page-wrap nearby-page">
-  <!-- 顶部栏：联动/地图/列表三态切换 -->
+  <!-- 顶部栏：实时定位状态 + 联动/地图/列表三态切换 -->
   <view class="nearby-topbar">
-    <view>
-      <text class="t-title">附近宠友</text>
-      <text class="t-muted" style="margin-left:12rpx;">{{currentCity}}·天鹅湖片区</text>
+    <view class="loc-header-box" bindtap="onLocateMe">
+      <view class="loc-title-row">
+        <text class="t-title">附近宠友</text>
+        <text class="loc-status-pill {{isLiveTracking ? 'is-live' : ''}}">
+          {{isLiveTracking ? '● 实时追踪中' : (locating ? '定位中...' : '📍 ' + locationModeText)}}
+        </text>
+      </view>
+      <view class="t-muted loc-subline">{{locationLabel}} · 点此刷新定位 ↻</view>
     </view>
 
     <view class="seg-group">
@@ -38,6 +43,16 @@
         <text>{{vaccineOnly ? '☑' : '☐'}} 仅看已打疫苗</text>
       </view>
     </view>
+
+    <!-- 腾讯地图周边可遛宠公园快选条 -->
+    <scroll-view class="parks-scroll" scroll-x enable-flex>
+      <view class="park-chip is-tencent" bindtap="onChooseTencentLocation">🗺️ 腾讯地图选点</view>
+      <view wx:for="{{parks}}" wx:key="id"
+            class="park-chip {{activeParkId === item.id ? 'is-active' : ''}}"
+            data-id="{{item.id}}" bindtap="onFocusPark">
+        📍 {{item.name}} ({{item.distance}})
+      </view>
+    </scroll-view>
   </view>
 
   <!-- 微信原生 <map> 组件（真实腾讯地图 + 宠物头像大头针 markers + 200-500m 模糊保护圈 circles） -->
@@ -53,11 +68,13 @@
          bindmarkertap="onMarkerTap">
     </map>
 
-    <!-- 地图右侧缩放复位工具 -->
+    <!-- 地图右侧缩放、实时定位、实时追踪与腾讯选点工具 -->
     <view class="map-tools">
       <view class="map-tool-btn" bindtap="onZoomIn">+</view>
       <view class="map-tool-btn" bindtap="onZoomOut">−</view>
-      <view class="map-tool-btn" bindtap="onResetCenter">◎</view>
+      <view class="map-tool-btn is-accent" bindtap="onLocateMe">◎</view>
+      <view class="map-tool-btn {{isLiveTracking ? 'is-tracking' : ''}}" bindtap="onToggleLiveTracking">📡</view>
+      <view class="map-tool-btn" bindtap="onChooseTencentLocation">🗺️</view>
     </view>
 
     <!-- 选中宠物底部浮动小卡片 -->

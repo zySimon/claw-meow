@@ -4,7 +4,7 @@
   <!-- 子面板 1：我的活动与组队 -->
   <block wx:if="{{subPage === 'activities'}}">
     <view class="sub-head-bar">
-      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回我的</text>
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回上一页</text>
       <text class="t-subtitle">我的活动与组队</text>
       <text></text>
     </view>
@@ -36,7 +36,7 @@
   <!-- 子面板 2：遛宠记录 -->
   <block wx:elif="{{subPage === 'records'}}">
     <view class="sub-head-bar">
-      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回我的</text>
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回上一页</text>
       <text class="t-subtitle">遛宠足迹记录</text>
       <text class="accent-link" bindtap="onLogWalkNow">+ 打卡</text>
     </view>
@@ -67,7 +67,7 @@
   <!-- 子面板 3：隐私、黑名单、举报与注销合规设置（小程序提审硬性要求） -->
   <block wx:elif="{{subPage === 'settings'}}">
     <view class="sub-head-bar">
-      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回我的</text>
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回上一页</text>
       <text class="t-subtitle">隐私、黑名单与账号设置</text>
       <text></text>
     </view>
@@ -204,13 +204,96 @@
     </view>
   </block>
 
+  <!-- 子面板 4：我的关注列表 -->
+  <block wx:elif="{{subPage === 'following'}}">
+    <view class="sub-head-bar">
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回上一页</text>
+      <text class="t-subtitle">我的关注 ({{socialDetails.following.length}})</text>
+      <text></text>
+    </view>
+    <view class="sub-pad">
+      <view wx:if="{{socialDetails.following.length === 0}}" class="zyq-card empty-row">暂未关注任何毛孩子，去首页或附近发现新玩伴吧~</view>
+      <view wx:for="{{socialDetails.following}}" wx:key="petId" class="zyq-card social-row-card">
+        <image class="social-av" src="{{item.petAvatar}}" mode="aspectFill"
+               data-pet-id="{{item.petId}}" bindtap="onOpenPetDoc" />
+        <view class="social-meta" data-pet-id="{{item.petId}}" bindtap="onOpenPetDoc">
+          <view class="social-name-line">
+            <text class="t-subtitle" style="font-size:28rpx;">{{item.petName}}</text>
+            <text class="badge {{item.gender === 'male' ? 'badge-male' : 'badge-female'}}">{{item.gender === 'male' ? '♂' : '♀'}}</text>
+          </view>
+          <view class="t-muted">{{item.breed}} · 主人：{{item.ownerName}}</view>
+        </view>
+        <view class="btn-warm-ghost" data-pet-id="{{item.petId}}" bindtap="onToggleFollowFromSocial">取消关注</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 子面板 5：我的粉丝列表 -->
+  <block wx:elif="{{subPage === 'followers'}}">
+    <view class="sub-head-bar">
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回上一页</text>
+      <text class="t-subtitle">我的粉丝 ({{socialDetails.followers.length}})</text>
+      <text></text>
+    </view>
+    <view class="sub-pad">
+      <view wx:if="{{socialDetails.followers.length === 0}}" class="zyq-card empty-row">还没有粉丝关注你，多晒晒毛孩子萌照吧~</view>
+      <view wx:for="{{socialDetails.followers}}" wx:key="userId" class="zyq-card social-row-card">
+        <image class="social-av" src="{{item.petAvatar}}" mode="aspectFill"
+               data-pet-id="{{item.petId}}" bindtap="onOpenPetDocIfAny" />
+        <view class="social-meta" data-pet-id="{{item.petId}}" bindtap="onOpenPetDocIfAny">
+          <view class="social-name-line">
+            <text class="t-subtitle" style="font-size:28rpx;">{{item.petName}}</text>
+            <text class="badge badge-warm">@{{item.nickname}}</text>
+          </view>
+          <view class="t-muted">关注了「{{item.targetMyPetName}}」 · {{item.followedAt}}</view>
+        </view>
+        <view wx:if="{{item.petId}}"
+              class="{{item.isMutual ? 'btn-warm-ghost' : 'btn-primary-sm'}}"
+              data-pet-id="{{item.petId}}" bindtap="onToggleFollowFromSocial">
+          {{item.isMutual ? '✓ 已互关' : '+ 回关'}}
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 子面板 6：谁赞了我列表 -->
+  <block wx:elif="{{subPage === 'likes'}}">
+    <view class="sub-head-bar">
+      <text class="back-btn" data-sub="" bindtap="onOpenSub">‹ 返回上一页</text>
+      <text class="t-subtitle">谁赞了我 ({{socialDetails.likesReceived.length}})</text>
+      <text></text>
+    </view>
+    <view class="sub-pad">
+      <view wx:if="{{socialDetails.likesReceived.length === 0}}" class="zyq-card empty-row">暂未收到点赞记录，快去发布第一条萌宠动态吧~</view>
+      <view wx:for="{{socialDetails.likesReceived}}" wx:key="id" class="zyq-card social-row-card"
+            data-pet-id="{{item.likerPetId}}" bindtap="onOpenPetDocIfAny">
+        <image class="social-av" src="{{item.likerPetAvatar}}" mode="aspectFill" />
+        <view class="social-meta">
+          <view class="social-name-line">
+            <text class="t-subtitle" style="font-size:28rpx;">{{item.likerPetName}}</text>
+            <text class="badge badge-safe">❤️ 赞了你</text>
+          </view>
+          <view class="t-muted">主人 @{{item.likerNickname}} · {{item.likedAt}}</view>
+          <view class="like-snippet">“{{item.postSnippet}}”</view>
+        </view>
+        <image class="like-post-thumb" src="{{item.postThumb}}" mode="aspectFill" />
+      </view>
+    </view>
+  </block>
+
   <!-- 默认主视图：还原设计稿第 3 屏（暖橙渐变顶部 + 多宠切换卡片 + 四大菜单） -->
   <block wx:else>
     <view class="me-hero">
       <view class="owner-box">
-        <image class="owner-av" src="{{me.avatar}}" mode="aspectFill" />
-        <view>
-          <view class="owner-nick">{{me.nickname}}</view>
+        <view class="owner-av-wrap" bindtap="onChangeMyAvatar">
+          <image class="owner-av" src="{{me.avatar}}" mode="aspectFill" />
+          <text class="owner-cam-badge">📷</text>
+        </view>
+        <view class="owner-meta-col">
+          <view class="owner-nick-row">
+            <view class="owner-nick">{{me.nickname}}</view>
+            <view class="edit-profile-pill" bindtap="onOpenEditProfile">✏️ 改头像/资料</view>
+          </view>
           <view class="owner-id">ID: {{me.displayId}} · {{currentCity}}</view>
         </view>
       </view>
@@ -239,11 +322,20 @@
     </view>
 
     <view class="me-body">
-      <!-- 关注 / 粉丝 / 获赞 统计白卡 -->
+      <!-- 关注 / 粉丝 / 获赞 统计白卡（点击可查看详细名单与谁赞了我） -->
       <view class="zyq-card stats-card">
-        <view class="stat-item"><text class="t-muted">关注</text><text class="stat-val">{{me.following}}</text></view>
-        <view class="stat-item"><text class="t-muted">粉丝</text><text class="stat-val">{{me.followers}}</text></view>
-        <view class="stat-item"><text class="t-muted">获赞</text><text class="stat-val">{{me.likesReceived}}</text></view>
+        <view class="stat-item" data-sub="following" bindtap="onOpenSub">
+          <text class="t-muted">关注 ›</text>
+          <text class="stat-val">{{me.following}}</text>
+        </view>
+        <view class="stat-item" data-sub="followers" bindtap="onOpenSub">
+          <text class="t-muted">粉丝 ›</text>
+          <text class="stat-val">{{me.followers}}</text>
+        </view>
+        <view class="stat-item" data-sub="likes" bindtap="onOpenSub">
+          <text class="t-muted">获赞 ›</text>
+          <text class="stat-val">{{me.likesReceived}}</text>
+        </view>
       </view>
 
       <!-- 四大核心功能菜单（1:1 还原设计稿第 3 屏） -->
@@ -322,6 +414,37 @@
       </view>
 
       <view class="btn-primary" style="margin-top:26rpx;" bindtap="onSubmitCreatePet">✨ 生成宠物名片并立即出场</view>
+    </view>
+  </view>
+
+  <!-- 编辑主人头像与资料弹窗 -->
+  <view wx:if="{{showEditProfileSheet}}" class="sheet-mask" bindtap="onCloseSheets">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="sheet-bar"></view>
+      <view class="sheet-head">
+        <view>
+          <text class="badge badge-warm">👤 个人资料设置</text>
+          <view class="t-subtitle" style="margin-top:6rpx;">更改我的头像照片与昵称</view>
+        </view>
+        <view class="sheet-close-btn" bindtap="onCloseSheets">✕</view>
+      </view>
+
+      <view class="onboard-av-row">
+        <view class="picked-av-wrap" bindtap="onChooseMyAvatarInSheet">
+          <image class="picked-av" src="{{editProfile.avatar}}" mode="aspectFill" />
+          <text class="picked-av-tip">📷 选照片</text>
+        </view>
+        <scroll-view class="preset-av-scroll" scroll-x enable-flex>
+          <image wx:for="{{presetAvatars}}" wx:key="*this" src="{{item}}" mode="aspectFill"
+                 class="preset-av {{editProfile.avatar === item ? 'is-on' : ''}}"
+                 data-url="{{item}}" bindtap="onPickProfilePresetAvatar" />
+        </scroll-view>
+      </view>
+
+      <view class="sec-caption">主人昵称</view>
+      <input class="warm-input" placeholder="输入新的昵称" value="{{editProfile.nickname}}" bindinput="onEditNickInput" />
+
+      <view class="btn-primary" style="margin-top:26rpx;" bindtap="onSubmitProfileEdit">✓ 保存头像与资料</view>
     </view>
   </view>
 

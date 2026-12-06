@@ -1,6 +1,11 @@
 <wxs src="../../utils/helper.wxs" module="helper" />
 
 <view class="sub-page-wrap pub-page">
+  <view class="nav-back-bar" style="margin:-20rpx -24rpx 20rpx;">
+    <view class="nav-back-btn" bindtap="onGoBack">‹ 返回上一页</view>
+    <text class="nav-back-title">发布萌宠动态</text>
+    <view class="nav-back-spacer"></view>
+  </view>
   <!-- 1. 关联出镜毛孩子 -->
   <view class="zyq-card pub-section">
     <view class="sec-title">1. 选择本次出镜毛孩子</view>

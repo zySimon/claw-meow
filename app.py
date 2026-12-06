@@ -17,10 +17,11 @@ import re
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional, Tuple
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import auth
 import database as db
+import map_service
 import storage
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -103,7 +104,7 @@ class ZhuaYouQuanHandler(BaseHTTPRequestHandler):
         if not full_path.startswith(os.path.realpath(BASE_DIR)):
             self.send_error(403, "Forbidden")
             return
-        if os.path.basename(full_path) in ("database.py", "app.py", "auth.py", "storage.py") or "/data/" in full_path:
+        if os.path.basename(full_path) in ("database.py", "app.py", "auth.py", "storage.py", "map_service.py") or "/data/" in full_path:
             self.send_error(403, "Forbidden")
             return
         if os.path.isdir(full_path):
@@ -186,6 +187,38 @@ class ZhuaYouQuanHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "pets": nearby})
                 return
 
+            if path == "/api/map/reverse-geocode":
+                ctx = self._require_auth()
+                if not ctx:
+                    return
+                qs = parse_qs(parsed.query)
+                lat = float((qs.get("lat") or ["31.8162"])[0])
+                lng = float((qs.get("lng") or ["117.2234"])[0])
+                res = map_service.reverse_geocode(lat, lng)
+                self._send_json(res)
+                return
+
+            if path == "/api/map/nearby-parks":
+                ctx = self._require_auth()
+                if not ctx:
+                    return
+                qs = parse_qs(parsed.query)
+                lat = float((qs.get("lat") or ["31.8162"])[0])
+                lng = float((qs.get("lng") or ["117.2234"])[0])
+                keyword = (qs.get("keyword") or ["公园"])[0]
+                res = map_service.search_nearby_parks(lat, lng, keyword)
+                self._send_json(res)
+                return
+
+            if path == "/api/me/social-details":
+                ctx = self._require_auth()
+                if not ctx:
+                    return
+                uid, _ = ctx
+                details = db.get_social_details(uid)
+                self._send_json({"ok": True, **details})
+                return
+
             self._send_json({"ok": False, "error": f"Unknown API endpoint: {path}"}, 404)
         except Exception as exc:
             traceback.print_exc()
@@ -198,12 +231,61 @@ class ZhuaYouQuanHandler(BaseHTTPRequestHandler):
             ctx = self._require_auth()
             if not ctx:
                 return
-            uid, _ = ctx
+            uid, openid = ctx
             body = self._read_json_body()
             if path == "/api/me/preferences":
                 db.update_preferences(uid, body)
                 self._send_json({"ok": True, "dbStats": db.get_db_stats()})
                 return
+
+            if path == "/api/me/location":
+                lat = float(body.get("lat") or 31.8162)
+                lng = float(body.get("lng") or 117.2234)
+                loc = db.update_user_location(uid, lat, lng, body.get("city"), body.get("address"))
+                parks = map_service.search_nearby_parks(lat, lng)
+                boot = db.fetch_bootstrap(uid)
+                nearby = [
+                    p for p in boot["pets"]
+                    if p["user_id"] != uid and p.get("fuzzyDistanceM", 0) > 0
+                ]
+                self._send_json({
+                    "ok": True,
+                    "location": loc,
+                    "parks": parks.get("parks", []),
+                    "nearbyPets": nearby,
+                    "dbStats": db.get_db_stats(),
+                })
+                return
+
+            if path == "/api/me/profile":
+                if body.get("nickname"):
+                    wx_err = auth.wx_msg_sec_check(openid, body.get("nickname") or "")
+                    if wx_err:
+                        self._send_json({"ok": False, "auditBlocked": True, "error": wx_err}, 422)
+                        return
+                user, err = db.update_user_profile(uid, body)
+                if err:
+                    self._send_json({"ok": False, "error": err}, 422)
+                    return
+                self._send_json({"ok": True, "user": user, "dbStats": db.get_db_stats()})
+                return
+
+            m = re.match(r"^/api/pets/([^/]+)$", path)
+            if m:
+                pet_id = unquote(m.group(1))
+                text_to_check = f"{body.get('name') or ''} {body.get('bio') or ''}".strip()
+                if text_to_check:
+                    wx_err = auth.wx_msg_sec_check(openid, text_to_check)
+                    if wx_err:
+                        self._send_json({"ok": False, "auditBlocked": True, "error": wx_err}, 422)
+                        return
+                pet, err, code = db.update_pet_profile(uid, pet_id, body)
+                if err:
+                    self._send_json({"ok": False, "error": err}, code)
+                    return
+                self._send_json({"ok": True, "pet": pet, "dbStats": db.get_db_stats()})
+                return
+
             self._send_json({"ok": False, "error": f"Unknown PUT endpoint: {path}"}, 404)
         except Exception as exc:
             traceback.print_exc()
@@ -405,7 +487,31 @@ class ZhuaYouQuanHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "dbStats": db.get_db_stats()})
                 return
 
-            # 7. 同城活动报名、兴趣小组、遛宠组队创建与审核
+            # 7. 同城活动创建/报名、兴趣小组创建/加入、遛宠组队创建与审核
+            if path == "/api/events":
+                wx_err = auth.wx_msg_sec_check(openid, f"{body.get('title') or ''} {body.get('desc') or ''}")
+                if wx_err:
+                    self._send_json({"ok": False, "auditBlocked": True, "error": wx_err}, 422)
+                    return
+                ev, err = db.create_event(uid, body)
+                if err:
+                    self._send_json({"ok": False, "auditBlocked": True, "error": err}, 422)
+                    return
+                self._send_json({"ok": True, "event": ev, "dbStats": db.get_db_stats()}, 201)
+                return
+
+            if path == "/api/groups":
+                wx_err = auth.wx_msg_sec_check(openid, f"{body.get('name') or ''} {body.get('hotTopic') or ''}")
+                if wx_err:
+                    self._send_json({"ok": False, "auditBlocked": True, "error": wx_err}, 422)
+                    return
+                res, err = db.create_interest_group(uid, body)
+                if err:
+                    self._send_json({"ok": False, "auditBlocked": True, "error": err}, 422)
+                    return
+                self._send_json({"ok": True, **res, "dbStats": db.get_db_stats()}, 201)
+                return
+
             m = re.match(r"^/api/events/([^/]+)/signup$", path)
             if m:
                 res = db.toggle_event_signup(unquote(m.group(1)), body.get("petId") or "pet_qixi")

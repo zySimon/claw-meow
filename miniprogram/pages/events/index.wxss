@@ -399,3 +399,77 @@
 .opt-pill.is-selected { background: #FFF3E8; border-color: #FF7A3D; color: #FF7A3D; font-weight: 700; }
 .park-row { display: flex; justify-content: space-between; padding: 16rpx 20rpx; border-radius: 18rpx; background: #FFFFFF; margin-bottom: 10rpx; font-size: 25rpx; border: 2rpx solid transparent; }
 .park-row.is-selected { border-color: #FF7A3D; background: #FFF3E8; }
+
+/* 活动与小组创建封面选图 */
+.cover-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.cover-upload-box {
+  position: relative;
+  width: 180rpx;
+  height: 112rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
+  border: 3rpx solid #FF7A3D;
+  flex-shrink: 0;
+}
+
+.cover-preview-img {
+  width: 100%;
+  height: 100%;
+}
+
+.grp-upload-box {
+  position: relative;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 24rpx;
+  overflow: hidden;
+  border: 3rpx solid #FF7A3D;
+  flex-shrink: 0;
+}
+
+.grp-preview-img {
+  width: 100%;
+  height: 100%;
+}
+
+.cover-upload-badge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2rpx 0;
+  background: rgba(44, 38, 35, 0.68);
+  color: #FFFFFF;
+  font-size: 18rpx;
+  text-align: center;
+}
+
+.preset-cover-scroll {
+  flex: 1;
+  display: flex;
+  white-space: nowrap;
+  height: 92rpx;
+}
+
+.preset-cover-thumb {
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 16rpx;
+  margin-right: 12rpx;
+  border: 3rpx solid transparent;
+}
+
+.preset-cover-thumb.is-on {
+  border-color: #FF7A3D;
+}
+
+.loc-pick-flex {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}

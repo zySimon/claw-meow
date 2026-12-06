@@ -209,6 +209,10 @@ Page({
     wx.previewImage({ urls: [url], current: url });
   },
 
+  onGoBack() {
+    app.navigateBackSafe('/pages/messages/index');
+  },
+
   onViewTargetProfile() {
     wx.navigateTo({ url: `/pages/pet-profile/index?petId=${this.data.conv.targetPetId}` });
   },

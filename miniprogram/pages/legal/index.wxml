@@ -1,4 +1,9 @@
 <view class="sub-page-wrap legal-page">
+  <view class="nav-back-bar" style="margin:-20rpx -24rpx 18rpx;">
+    <view class="nav-back-btn" bindtap="onGoBack">‹ 返回上一页</view>
+    <text class="nav-back-title">协议与隐私指引</text>
+    <view class="nav-back-spacer"></view>
+  </view>
   <view class="legal-tabs">
     <view class="legal-tab {{docType === 'privacy' ? 'is-active' : ''}}" data-type="privacy" bindtap="onSwitchDoc">《隐私保护指引》</view>
     <view class="legal-tab {{docType === 'terms' ? 'is-active' : ''}}" data-type="terms" bindtap="onSwitchDoc">《用户服务协议》</view>

@@ -40,6 +40,45 @@ Page({
     });
   },
 
+  onGoBack() {
+    app.navigateBackSafe('/pages/home/index');
+  },
+
+  onChangePetPhoto() {
+    if (!this.data.isMine) return;
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      success: async (res) => {
+        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+        if (!path) return;
+        wx.showLoading({ title: '上传照片中...' });
+        const up = await api.uploadFile(path);
+        wx.hideLoading();
+        if (!up || !up.ok || !up.url) {
+          wx.showToast({ title: (up && up.error) || '照片上传失败', icon: 'none' });
+          return;
+        }
+        const newUrl = up.url;
+        const pet = app.getPetById(this.data.pet.id);
+        if (pet) {
+          pet.avatar = newUrl;
+          pet.markerIcon = api.toAvatarThumb(newUrl);
+          if (!Array.isArray(pet.album)) pet.album = [];
+          if (pet.album.indexOf(newUrl) === -1) pet.album.unshift(newUrl);
+        }
+        app.persistLocal();
+        await api.request('PUT', `/api/pets/${encodeURIComponent(this.data.pet.id)}`, {
+          avatar: up.serverPath || newUrl
+        });
+        app.notifyListeners();
+        this.refreshView();
+        wx.showToast({ title: '🎉 毛孩子萌照已更新！', icon: 'success' });
+      }
+    });
+  },
+
   onPreviewAvatar() {
     wx.previewImage({ urls: [this.data.pet.avatar], current: this.data.pet.avatar });
   },

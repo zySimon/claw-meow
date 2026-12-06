@@ -25,6 +25,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
+import map_service
 import storage
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -108,6 +109,9 @@ CREATE TABLE IF NOT EXISTS users (
     poster_theme TEXT DEFAULT 'warm',
     poster_slogan TEXT DEFAULT '',
     is_deleted INTEGER DEFAULT 0,
+    last_lat REAL DEFAULT 31.8162,
+    last_lng REAL DEFAULT 117.2234,
+    last_address TEXT DEFAULT '合肥·天鹅湖片区',
     created_at TEXT NOT NULL
 );
 
@@ -189,6 +193,7 @@ CREATE TABLE IF NOT EXISTS post_interactions (
     post_id TEXT NOT NULL,
     liked INTEGER DEFAULT 0,
     collected INTEGER DEFAULT 0,
+    liked_at TEXT DEFAULT '',
     PRIMARY KEY (user_id, post_id)
 );
 
@@ -349,7 +354,13 @@ def seed_initial_data(conn: sqlite3.Connection) -> None:
          74, 910, "8.2k", "pet_paofu", 1, 1, 1, 1, 1, "pet_paofu", "warm", "", 0, ts),
     ]
     conn.executemany(
-        """INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        """INSERT INTO users (
+            id, openid, phone, nickname, display_id, avatar, city,
+            following_count, followers_count, likes_received, active_pet_id,
+            location_granted, wx_subscribe, app_push, privacy_stranger_walk,
+            privacy_show_vaccine, poster_pet_id, poster_theme, poster_slogan,
+            is_deleted, created_at
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         users,
     )
 
@@ -416,7 +427,14 @@ def seed_initial_data(conn: sqlite3.Connection) -> None:
 
     conn.executemany(
         "INSERT INTO pet_follows VALUES (?,?,?)",
-        [("u_me", "pet_lucky", ts), ("u_me", "pet_naicha", ts)],
+        [
+            ("u_me", "pet_lucky", ts),
+            ("u_me", "pet_naicha", ts),
+            ("u_lucky", "pet_qixi", "2026-12-06 09:15:00"),
+            ("u_oreo", "pet_qixi", "2026-12-06 08:40:00"),
+            ("u_tuanzi", "pet_qixi", "2026-12-05 21:10:00"),
+            ("u_naicha", "pet_nuomi", "2026-12-05 18:20:00"),
+        ],
     )
 
     # 3. Posts & Comments & Interactions
@@ -441,6 +459,13 @@ def seed_initial_data(conn: sqlite3.Connection) -> None:
          json.dumps(["./assets/images/british_cat.jpg", "./assets/images/ragdoll_sun.jpg"]),
          json.dumps(["萌宠", "日常", "养宠经验"], ensure_ascii=False),
          "合肥·绿轴公园西侧社区", "350m", 31.812, 117.229, 96, 27, 8, 0, "2小时前", "approved", "2026-12-05 23:30:00"),
+
+        ("post_4", "u_me", "pet_qixi", "合肥",
+         "今天带七喜在天鹅湖草坪练习接飞盘，连着接住 8 个球开心到咧嘴笑🐶☀️ 周末下午继续约草坪跑圈呀！",
+         "images", "",
+         json.dumps(["./assets/images/golden_park.jpg", "./assets/images/lawn_event.jpg"]),
+         json.dumps(["遛狗", "日常", "萌宠"], ensure_ascii=False),
+         "合肥·天鹅湖公园南草坪", "100m内", 31.8162, 117.2234, 3, 1, 2, 0, "3小时前", "approved", "2026-12-05 21:00:00"),
     ]
     conn.executemany(
         """INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
@@ -448,8 +473,14 @@ def seed_initial_data(conn: sqlite3.Connection) -> None:
     )
 
     conn.executemany(
-        "INSERT INTO post_interactions VALUES (?,?,?,?)",
-        [("u_me", "post_1", 1, 0), ("u_me", "post_2", 0, 1)],
+        "INSERT INTO post_interactions (user_id, post_id, liked, collected, liked_at) VALUES (?,?,?,?,?)",
+        [
+            ("u_me", "post_1", 1, 0, "2026-12-06 09:20:00"),
+            ("u_me", "post_2", 0, 1, ""),
+            ("u_lucky", "post_4", 1, 0, "2026-12-06 10:15:00"),
+            ("u_tuanzi", "post_4", 1, 1, "2026-12-06 09:42:00"),
+            ("u_naicha", "post_4", 1, 0, "2026-12-05 22:08:00"),
+        ],
     )
 
     comments = [
@@ -618,13 +649,60 @@ def init_db(force_reset: bool = False) -> None:
                 for t in tables:
                     conn.execute(f"DROP TABLE IF EXISTS {t};")
             conn.executescript(SCHEMA_SQL)
-            # 兼容已有旧版 SQLite 数据库：检查并补齐 conversations.owner_user_id
-            cols = [r["name"] for r in conn.execute("PRAGMA table_info(conversations)").fetchall()]
-            if "owner_user_id" not in cols:
+            # 兼容已有旧版 SQLite 数据库：检查并补齐新增字段
+            conv_cols = [r["name"] for r in conn.execute("PRAGMA table_info(conversations)").fetchall()]
+            if "owner_user_id" not in conv_cols:
                 conn.execute("ALTER TABLE conversations ADD COLUMN owner_user_id TEXT DEFAULT 'u_me'")
+
+            user_cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+            if "last_lat" not in user_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN last_lat REAL DEFAULT 31.8162")
+            if "last_lng" not in user_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN last_lng REAL DEFAULT 117.2234")
+            if "last_address" not in user_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN last_address TEXT DEFAULT '合肥·天鹅湖片区'")
+
+            pi_cols = [r["name"] for r in conn.execute("PRAGMA table_info(post_interactions)").fetchall()]
+            if "liked_at" not in pi_cols:
+                conn.execute("ALTER TABLE post_interactions ADD COLUMN liked_at TEXT DEFAULT ''")
+
             cur = conn.execute("SELECT COUNT(*) AS cnt FROM users")
             if cur.fetchone()["cnt"] == 0:
                 seed_initial_data(conn)
+            else:
+                # 若旧库已有 u_me 但缺少 post_4 样本动态，安全补齐以便展示粉丝/谁赞了我明细
+                has_u_me = conn.execute("SELECT 1 FROM users WHERE id = 'u_me'").fetchone()
+                has_post_4 = conn.execute("SELECT 1 FROM posts WHERE id = 'post_4'").fetchone()
+                if has_u_me and not has_post_4:
+                    conn.execute(
+                        """INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (
+                            "post_4", "u_me", "pet_qixi", "合肥",
+                            "今天带七喜在天鹅湖草坪练习接飞盘，连着接住 8 个球开心到咧嘴笑🐶☀️ 周末下午继续约草坪跑圈呀！",
+                            "images", "",
+                            json.dumps(["./assets/images/golden_park.jpg", "./assets/images/lawn_event.jpg"]),
+                            json.dumps(["遛狗", "日常", "萌宠"], ensure_ascii=False),
+                            "合肥·天鹅湖公园南草坪", "100m内", 31.8162, 117.2234, 3, 1, 2, 0, "3小时前", "approved",
+                            "2026-12-05 21:00:00",
+                        ),
+                    )
+                    conn.executemany(
+                        "INSERT OR IGNORE INTO pet_follows VALUES (?,?,?)",
+                        [
+                            ("u_lucky", "pet_qixi", "2026-12-06 09:15:00"),
+                            ("u_oreo", "pet_qixi", "2026-12-06 08:40:00"),
+                            ("u_tuanzi", "pet_qixi", "2026-12-05 21:10:00"),
+                            ("u_naicha", "pet_nuomi", "2026-12-05 18:20:00"),
+                        ],
+                    )
+                    conn.executemany(
+                        "INSERT OR IGNORE INTO post_interactions (user_id, post_id, liked, collected, liked_at) VALUES (?,?,?,?,?)",
+                        [
+                            ("u_lucky", "post_4", 1, 0, "2026-12-06 10:15:00"),
+                            ("u_tuanzi", "post_4", 1, 1, "2026-12-06 09:42:00"),
+                            ("u_naicha", "post_4", 1, 0, "2026-12-05 22:08:00"),
+                        ],
+                    )
             conn.commit()
         finally:
             conn.close()
@@ -666,6 +744,9 @@ def get_user_summary(user_id: str) -> Optional[Dict[str, Any]]:
             "activePetId": u["active_pet_id"],
             "petCount": pet_count,
             "isDeleted": bool(u["is_deleted"]),
+            "lastLat": u["last_lat"] if "last_lat" in u.keys() and u["last_lat"] is not None else 31.8162,
+            "lastLng": u["last_lng"] if "last_lng" in u.keys() and u["last_lng"] is not None else 117.2234,
+            "lastAddress": (u["last_address"] if "last_address" in u.keys() and u["last_address"] else "") or f"{u['city']}·天鹅湖片区",
         }
     finally:
         conn.close()
@@ -685,7 +766,13 @@ def find_or_create_user_by_openid(openid: str, nickname: Optional[str] = None) -
             nick = (nickname or "").strip() or f"新宠友{display_id[-4:]}"
             ts = now_str()
             conn.execute(
-                """INSERT INTO users VALUES (?,?,?,?,?,?,?,0,0,'0','',1,1,1,1,1,'','warm','',0,?)""",
+                """INSERT INTO users (
+                    id, openid, phone, nickname, display_id, avatar, city,
+                    following_count, followers_count, likes_received, active_pet_id,
+                    location_granted, wx_subscribe, app_push, privacy_stranger_walk,
+                    privacy_show_vaccine, poster_pet_id, poster_theme, poster_slogan,
+                    is_deleted, last_lat, last_lng, last_address, created_at
+                ) VALUES (?,?,?,?,?,?,?,0,0,'0','',1,1,1,1,1,'','warm','',0,31.8162,117.2234,'合肥·天鹅湖片区',?)""",
                 (uid, openid, "", nick, display_id, OWNER_SVG_AVATAR, "合肥", ts),
             )
             conn.commit()
@@ -701,9 +788,35 @@ def fetch_bootstrap(current_user_id: str = "u_me") -> Dict[str, Any]:
     conn = get_conn()
     try:
         me_row = conn.execute("SELECT * FROM users WHERE id = ?", (current_user_id,)).fetchone()
+        me_lat = float(me_row["last_lat"]) if me_row and me_row["last_lat"] is not None else 31.8162
+        me_lng = float(me_row["last_lng"]) if me_row and me_row["last_lng"] is not None else 117.2234
+        me_address = (me_row["last_address"] if me_row and me_row["last_address"] else "") or "合肥·天鹅湖片区"
+
+        # 从真实关系表实时聚合当前用户的关注 / 粉丝 / 获赞总数
+        real_following = conn.execute(
+            "SELECT COUNT(*) AS c FROM pet_follows WHERE follower_user_id = ?",
+            (current_user_id,),
+        ).fetchone()["c"]
+        real_followers = conn.execute(
+            """SELECT COUNT(DISTINCT pf.follower_user_id) AS c
+               FROM pet_follows pf
+               JOIN pets pt ON pf.pet_id = pt.id
+               WHERE pt.user_id = ? AND pf.follower_user_id != ?""",
+            (current_user_id, current_user_id),
+        ).fetchone()["c"]
+        real_likes = conn.execute(
+            """SELECT COUNT(*) AS c
+               FROM post_interactions pi
+               JOIN posts po ON pi.post_id = po.id
+               WHERE po.user_id = ? AND pi.liked = 1 AND pi.user_id != ?""",
+            (current_user_id, current_user_id),
+        ).fetchone()["c"]
+
         users_rows = conn.execute("SELECT * FROM users").fetchall()
-        users = [
-            {
+        users = []
+        for u in users_rows:
+            is_cur = u["id"] == current_user_id
+            users.append({
                 "id": u["id"],
                 "openid": u["openid"],
                 "phone": u["phone"],
@@ -711,13 +824,14 @@ def fetch_bootstrap(current_user_id: str = "u_me") -> Dict[str, Any]:
                 "displayId": u["display_id"],
                 "avatar": u["avatar"],
                 "city": u["city"],
-                "following": u["following_count"],
-                "followers": u["followers_count"],
-                "likesReceived": u["likes_received"],
+                "following": real_following if is_cur else u["following_count"],
+                "followers": real_followers if is_cur else u["followers_count"],
+                "likesReceived": str(real_likes) if is_cur else u["likes_received"],
+                "lastLat": u["last_lat"] if u["last_lat"] is not None else 31.8162,
+                "lastLng": u["last_lng"] if u["last_lng"] is not None else 117.2234,
+                "lastAddress": u["last_address"] or f"{u['city']}·天鹅湖片区",
                 "created_at": u["created_at"],
-            }
-            for u in users_rows
-        ]
+            })
 
         followed_set = {
             r["pet_id"]
@@ -729,9 +843,14 @@ def fetch_bootstrap(current_user_id: str = "u_me") -> Dict[str, Any]:
         pets = []
         for p in conn.execute("SELECT * FROM pets ORDER BY is_default DESC, created_at DESC").fetchall():
             is_mine = p["user_id"] == current_user_id
-            fuzzy_lat, fuzzy_lng, fuzzy_dist = compute_fuzzy_location(
+            fuzzy_lat, fuzzy_lng, _base_dist = compute_fuzzy_location(
                 p["id"], p["raw_lat"], p["raw_lng"], p["fuzzy_distance_m"]
             )
+            if is_mine:
+                live_dist_m = 0
+            else:
+                calc_m = map_service.haversine_meters(me_lat, me_lng, fuzzy_lat, fuzzy_lng)
+                live_dist_m = max(200, calc_m)
             pets.append({
                 "id": p["id"],
                 "user_id": p["user_id"],
@@ -754,7 +873,7 @@ def fetch_bootstrap(current_user_id: str = "u_me") -> Dict[str, Any]:
                 # 仅返回模糊偏移后的安全坐标与距离，绝不暴露 raw_lat / raw_lng
                 "fuzzyLat": fuzzy_lat,
                 "fuzzyLng": fuzzy_lng,
-                "fuzzyDistanceM": 0 if is_mine else fuzzy_dist,
+                "fuzzyDistanceM": live_dist_m,
                 "activeMinutesAgo": p["active_minutes_ago"],
                 "isWalkingNow": bool(p["is_walking_now"]),
                 "walkSpot": p["walk_spot"],
@@ -1029,6 +1148,9 @@ def fetch_bootstrap(current_user_id: str = "u_me") -> Dict[str, Any]:
                 "datingPosterTheme": me_row["poster_theme"],
                 "datingPosterSlogan": me_row["poster_slogan"],
                 "accountDeletedDemo": bool(me_row["is_deleted"]),
+                "lastLat": me_lat,
+                "lastLng": me_lng,
+                "lastAddress": me_address,
             }
 
         return {
@@ -1185,7 +1307,10 @@ def create_post(user_id: str, data: Dict[str, Any]) -> Tuple[Optional[Dict[str, 
                 location_name, ts,
             ),
         )
-        conn.execute("INSERT OR REPLACE INTO post_interactions VALUES (?,?,1,0)", (user_id, post_id))
+        conn.execute(
+            "INSERT OR REPLACE INTO post_interactions (user_id, post_id, liked, collected, liked_at) VALUES (?,?,1,0,?)",
+            (user_id, post_id, ts),
+        )
         conn.commit()
         return {"id": post_id}, None
     finally:
@@ -1212,8 +1337,8 @@ def toggle_post_interaction(user_id: str, post_id: str, field: str) -> Dict[str,
             cur_collected = new_val
 
         conn.execute(
-            "INSERT OR REPLACE INTO post_interactions (user_id, post_id, liked, collected) VALUES (?,?,?,?)",
-            (user_id, post_id, cur_liked, cur_collected),
+            "INSERT OR REPLACE INTO post_interactions (user_id, post_id, liked, collected, liked_at) VALUES (?,?,?,?,?)",
+            (user_id, post_id, cur_liked, cur_collected, now_str() if cur_liked else ""),
         )
         delta = 1 if new_val == 1 else -1
         conn.execute(
@@ -1591,5 +1716,410 @@ def add_safety_report(user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
         )
         conn.commit()
         return {"id": rp_id, "time": t_str}
+    finally:
+        conn.close()
+
+
+def update_user_location(
+    user_id: str,
+    lat: float,
+    lng: float,
+    city: Optional[str] = None,
+    address: Optional[str] = None,
+) -> Dict[str, Any]:
+    """更新用户实时定位坐标与解析地址，同时刷新名下宠物的内部基准坐标"""
+    lat_f = float(lat)
+    lng_f = float(lng)
+    geo = map_service.reverse_geocode(lat_f, lng_f)
+    resolved_city = (city or "").strip() or geo.get("city") or "合肥"
+    resolved_addr = (address or "").strip() or geo.get("address") or f"{resolved_city}·当前位置"
+
+    conn = get_conn()
+    try:
+        conn.execute(
+            """UPDATE users
+               SET last_lat = ?, last_lng = ?, last_address = ?, city = ?
+               WHERE id = ?""",
+            (lat_f, lng_f, resolved_addr, resolved_city, user_id),
+        )
+        conn.execute(
+            "UPDATE pets SET raw_lat = ?, raw_lng = ?, city = ? WHERE user_id = ?",
+            (lat_f, lng_f, resolved_city, user_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    geo["city"] = resolved_city
+    geo["address"] = resolved_addr
+    return geo
+
+
+def update_user_profile(user_id: str, data: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """修改用户头像、昵称或城市（支持真实图片上传路径）"""
+    sets: List[str] = []
+    vals: List[Any] = []
+
+    if "nickname" in data and data["nickname"] is not None:
+        nick = str(data["nickname"]).strip()
+        if not nick:
+            return None, "昵称不能为空"
+        if len(nick) > 24:
+            return None, "昵称不能超过 24 个字符"
+        err = check_content_safety(nick)
+        if err:
+            return None, err
+        sets.append("nickname = ?")
+        vals.append(nick)
+
+    if "avatar" in data and data["avatar"]:
+        sets.append("avatar = ?")
+        vals.append(str(data["avatar"]).strip())
+
+    if "city" in data and data["city"]:
+        sets.append("city = ?")
+        vals.append(str(data["city"]).strip())
+
+    if not sets:
+        return get_user_summary(user_id), None
+
+    vals.append(user_id)
+    conn = get_conn()
+    try:
+        conn.execute(f"UPDATE users SET {', '.join(sets)} WHERE id = ?", vals)
+        conn.commit()
+    finally:
+        conn.close()
+
+    return get_user_summary(user_id), None
+
+
+def update_pet_profile(
+    user_id: str, pet_id: str, data: Dict[str, Any]
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], int]:
+    """修改名下宠物的头像与基础资料，校验归属权防止越权修改"""
+    conn = get_conn()
+    try:
+        pet = conn.execute("SELECT * FROM pets WHERE id = ?", (pet_id,)).fetchone()
+        if not pet:
+            return None, "宠物档案不存在", 404
+        if pet["user_id"] != user_id:
+            return None, "无权修改他人宠物档案", 403
+
+        sets: List[str] = []
+        vals: List[Any] = []
+
+        if "name" in data and data["name"] is not None:
+            name = str(data["name"]).strip()
+            if not name:
+                return None, "宠物昵称不能为空", 400
+            err = check_content_safety(name)
+            if err:
+                return None, err, 422
+            sets.append("name = ?")
+            vals.append(name)
+
+        if "breed" in data and data["breed"] is not None:
+            breed = str(data["breed"]).strip()
+            if breed:
+                sets.append("breed = ?")
+                vals.append(breed)
+
+        if "bio" in data and data["bio"] is not None:
+            bio = str(data["bio"]).strip()
+            err = check_content_safety(bio)
+            if err:
+                return None, err, 422
+            sets.append("bio = ?")
+            vals.append(bio)
+
+        if "tags" in data and isinstance(data["tags"], list):
+            sets.append("tags = ?")
+            vals.append(json.dumps(data["tags"][:5], ensure_ascii=False))
+
+        if "avatar" in data and data["avatar"]:
+            new_av = str(data["avatar"]).strip()
+            sets.append("avatar = ?")
+            vals.append(new_av)
+            album = json.loads(pet["album_json"] or "[]")
+            if new_av not in album:
+                album.insert(0, new_av)
+                sets.append("album_json = ?")
+                vals.append(json.dumps(album[:12], ensure_ascii=False))
+
+        if sets:
+            vals.append(pet_id)
+            conn.execute(f"UPDATE pets SET {', '.join(sets)} WHERE id = ?", vals)
+            conn.commit()
+
+        updated = conn.execute("SELECT * FROM pets WHERE id = ?", (pet_id,)).fetchone()
+        return {
+            "id": updated["id"],
+            "name": updated["name"],
+            "breed": updated["breed"],
+            "avatar": updated["avatar"],
+            "bio": updated["bio"],
+            "tags": json.loads(updated["tags"] or "[]"),
+            "album": json.loads(updated["album_json"] or "[]"),
+        }, None, 200
+    finally:
+        conn.close()
+
+
+def get_social_details(user_id: str) -> Dict[str, Any]:
+    """查询当前用户的「我的关注」「我的粉丝」「谁赞了我」真实 SQLite 明细"""
+    conn = get_conn()
+    try:
+        # 1. 我的关注（我关注的宠物）
+        following_rows = conn.execute(
+            """SELECT pf.pet_id, pf.created_at AS followed_at,
+                      p.name AS pet_name, p.avatar AS pet_avatar, p.breed, p.gender, p.age_text,
+                      p.user_id AS owner_id, u.nickname AS owner_name
+               FROM pet_follows pf
+               JOIN pets p ON pf.pet_id = p.id
+               JOIN users u ON p.user_id = u.id
+               WHERE pf.follower_user_id = ?
+               ORDER BY pf.created_at DESC""",
+            (user_id,),
+        ).fetchall()
+
+        my_followed_pet_ids = {r["pet_id"] for r in following_rows}
+        following = [
+            {
+                "petId": r["pet_id"],
+                "petName": r["pet_name"],
+                "petAvatar": r["pet_avatar"],
+                "breed": r["breed"],
+                "gender": r["gender"],
+                "ageText": r["age_text"],
+                "ownerId": r["owner_id"],
+                "ownerName": r["owner_name"],
+                "followedAt": (r["followed_at"] or "")[:16],
+                "followed": True,
+            }
+            for r in following_rows
+        ]
+
+        primary_pet_by_user: Dict[str, sqlite3.Row] = {}
+        for pr in conn.execute("SELECT * FROM pets ORDER BY is_default DESC, created_at ASC").fetchall():
+            if pr["user_id"] not in primary_pet_by_user:
+                primary_pet_by_user[pr["user_id"]] = pr
+
+        # 2. 我的粉丝（关注了我名下宠物的其他用户）
+        follower_rows = conn.execute(
+            """SELECT pf.follower_user_id, pf.created_at AS followed_at,
+                      my_p.name AS target_my_pet_name,
+                      fu.nickname, fu.avatar
+               FROM pet_follows pf
+               JOIN pets my_p ON pf.pet_id = my_p.id
+               JOIN users fu ON pf.follower_user_id = fu.id
+               WHERE my_p.user_id = ? AND pf.follower_user_id != ?
+               ORDER BY pf.created_at DESC""",
+            (user_id, user_id),
+        ).fetchall()
+
+        seen_followers = set()
+        followers = []
+        for r in follower_rows:
+            fuid = r["follower_user_id"]
+            if fuid in seen_followers:
+                continue
+            seen_followers.add(fuid)
+            fpet = primary_pet_by_user.get(fuid)
+            fpet_id = fpet["id"] if fpet else ""
+            followers.append({
+                "userId": fuid,
+                "nickname": r["nickname"],
+                "avatar": r["avatar"],
+                "petId": fpet_id,
+                "petName": fpet["name"] if fpet else r["nickname"],
+                "petAvatar": fpet["avatar"] if fpet else r["avatar"],
+                "breed": fpet["breed"] if fpet else "同城宠友",
+                "gender": fpet["gender"] if fpet else "",
+                "targetMyPetName": r["target_my_pet_name"],
+                "followedAt": (r["followed_at"] or "")[:16],
+                "isMutual": bool(fpet_id and fpet_id in my_followed_pet_ids),
+            })
+
+        # 3. 谁赞了我（点赞了我发布的动态的其他用户）
+        like_rows = conn.execute(
+            """SELECT pi.user_id AS liker_uid, pi.post_id, pi.liked_at,
+                      po.content AS post_content, po.media_urls AS post_media,
+                      lu.nickname AS liker_nick, lu.avatar AS liker_avatar
+               FROM post_interactions pi
+               JOIN posts po ON pi.post_id = po.id
+               JOIN users lu ON pi.user_id = lu.id
+               WHERE po.user_id = ? AND pi.liked = 1 AND pi.user_id != ?
+               ORDER BY pi.liked_at DESC, pi.rowid DESC""",
+            (user_id, user_id),
+        ).fetchall()
+
+        likes_received = []
+        for r in like_rows:
+            luid = r["liker_uid"]
+            lpet = primary_pet_by_user.get(luid)
+            media = json.loads(r["post_media"] or "[]")
+            snippet = (r["post_content"] or "").strip()
+            if len(snippet) > 36:
+                snippet = snippet[:36] + "…"
+            likes_received.append({
+                "id": f"like_{luid}_{r['post_id']}",
+                "postId": r["post_id"],
+                "postSnippet": snippet,
+                "postThumb": media[0] if media else "./assets/images/golden_park.jpg",
+                "likerUserId": luid,
+                "likerNickname": r["liker_nick"],
+                "likerAvatar": r["liker_avatar"],
+                "likerPetId": lpet["id"] if lpet else "",
+                "likerPetName": lpet["name"] if lpet else r["liker_nick"],
+                "likerPetAvatar": lpet["avatar"] if lpet else r["liker_avatar"],
+                "likerPetGender": lpet["gender"] if lpet else "",
+                "likedAt": (r["liked_at"] or "刚刚")[:16],
+            })
+
+        return {
+            "following": following,
+            "followers": followers,
+            "likesReceived": likes_received,
+            "counts": {
+                "following": len(following),
+                "followers": len(followers),
+                "likesReceived": len(likes_received),
+            },
+        }
+    finally:
+        conn.close()
+
+
+def create_event(user_id: str, data: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """创建同城宠友活动并写入 SQLite walk_teams(type='event')"""
+    title = (data.get("title") or "").strip()
+    if not title:
+        return None, "活动标题不能为空"
+    desc_note = (data.get("desc") or data.get("note") or "").strip()
+    err = check_content_safety(f"{title} {desc_note}")
+    if err:
+        return None, err
+
+    ev_id = data.get("id") or f"ev_{int(time.time() * 1000)}"
+    city = (data.get("city") or "合肥").strip()
+    location_name = (data.get("location_name") or f"{city}·天鹅湖公园南草坪").strip()
+    detail_address = (data.get("detail_address") or location_name).strip()
+    lat = float(data.get("lat") or 31.8162)
+    lng = float(data.get("lng") or 117.2234)
+    start_time = (data.get("start_time") or "本周六 15:00").strip()
+    max_members = max(2, min(200, int(data.get("max_members") or 20)))
+    cover_url = (data.get("cover_url") or "./assets/images/lawn_event.jpg").strip()
+    category_tag = (data.get("category_tag") or "周末遛狗").strip()
+    fee_tag = (data.get("fee_tag") or "免费报名").strip()
+    event_tags = data.get("event_tags") or [
+        {"label": category_tag, "style": "warm"},
+        {"label": fee_tag, "style": "safe"},
+    ]
+    safety_tags = data.get("safety_tags") or ["需牵绳", "已打疫苗"]
+    joined_pet_id = (data.get("petId") or "").strip()
+    if not desc_note:
+        desc_note = f"同城宠友发起的线下萌宠聚会，地点位于{location_name}，欢迎遵守文明牵绳礼仪的家长带毛孩子一起玩！"
+    ts = now_str()
+
+    conn = get_conn()
+    try:
+        conn.execute(
+            """INSERT INTO walk_teams (
+                id, creator_id, captain_pet_id, organizer_role, title, type, city,
+                park_name, location_name, detail_address, lat, lng, start_time,
+                current_members, max_members, member_pet_ids, cover_url, event_tags,
+                safety_tags, route_distance_km, route_waypoints, joined, joined_pet_id,
+                join_state, conversation_id, desc_note, status, created_at
+            ) VALUES (?,?,?,'宠友发起',?,'event',?,?,?,?,?,?,?,1,?,'[]',?,?,?,'','[]',1,?,'none','',?,'recruiting',?)""",
+            (
+                ev_id, user_id, joined_pet_id, title, city,
+                location_name, location_name, detail_address, lat, lng, start_time,
+                max_members, cover_url,
+                json.dumps(event_tags, ensure_ascii=False),
+                json.dumps(safety_tags, ensure_ascii=False),
+                joined_pet_id, desc_note, ts,
+            ),
+        )
+        conn.commit()
+        return {
+            "id": ev_id,
+            "creator_id": user_id,
+            "organizerRole": "宠友发起",
+            "title": title,
+            "type": "event",
+            "city": city,
+            "location_name": location_name,
+            "detail_address": detail_address,
+            "lat": lat,
+            "lng": lng,
+            "start_time": start_time,
+            "current_members": 1,
+            "max_members": max_members,
+            "cover_url": cover_url,
+            "event_tags": event_tags,
+            "safety_tags": safety_tags,
+            "joined": True,
+            "desc": desc_note,
+            "status": "recruiting",
+        }, None
+    finally:
+        conn.close()
+
+
+def create_interest_group(user_id: str, data: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """创建同城兴趣小组，并同步在 conversations / messages 中开通专属群聊"""
+    name = (data.get("name") or "").strip()
+    if not name:
+        return None, "小组名称不能为空"
+    hot_topic = (data.get("hotTopic") or data.get("hot_topic") or "欢迎同城毛孩子家长入群交流约遛~").strip()
+    region_tag = (data.get("regionTag") or data.get("region_tag") or "合肥同城 · 品种群").strip()
+    err = check_content_safety(f"{name} {region_tag} {hot_topic}")
+    if err:
+        return None, err
+
+    grp_id = data.get("id") or f"grp_{int(time.time() * 1000)}"
+    conv_id = f"conv_{grp_id}"
+    avatar = (data.get("avatar") or "./assets/images/golden_park.jpg").strip()
+    creator_pet_name = (data.get("activePetName") or "群主").strip()
+
+    conn = get_conn()
+    try:
+        conn.execute(
+            """INSERT INTO interest_groups (
+                id, name, region_tag, members_count, today_posts, avatar, joined, conversation_id, hot_topic
+            ) VALUES (?,?,?,1,1,?,1,?,?)""",
+            (grp_id, name, region_tag, avatar, conv_id, hot_topic),
+        )
+        conn.execute(
+            """INSERT INTO conversations (
+                id, is_group, team_id, owner_user_id, target_pet_id, target_user_id,
+                title, gender, avatar, unread_count, updated_text, schedule_banner, sort_order
+            ) VALUES (?,1,'',?,'','',?,'',?,0,'刚刚',?,12)""",
+            (conv_id, user_id, f"🐾 {name}", avatar, f"🔥 今日群话题：{hot_topic}"),
+        )
+        conn.execute(
+            """INSERT INTO messages VALUES (?,?, 'sys', 'all', 'them', '群主·热心宠友', '', 'text', ?, '{}', '', 1, '刚刚')""",
+            (
+                f"gm_{int(time.time() * 1000)}",
+                conv_id,
+                f"欢迎加入「{name}」！群主「{creator_pet_name}」已开启首期话题：{hot_topic}",
+            ),
+        )
+        conn.commit()
+        return {
+            "group": {
+                "id": grp_id,
+                "name": name,
+                "regionTag": region_tag,
+                "membersCount": 1,
+                "todayPosts": 1,
+                "avatar": avatar,
+                "joined": True,
+                "conversationId": conv_id,
+                "hotTopic": hot_topic,
+            },
+            "conversationId": conv_id,
+        }, None
     finally:
         conn.close()

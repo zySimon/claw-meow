@@ -38,7 +38,18 @@ Page({
       tags: ['社牛本牛', '温顺亲人', '爱玩飞盘']
     },
     showDeleteSheet: false,
-    deleteConfirmWord: ''
+    deleteConfirmWord: '',
+    showEditProfileSheet: false,
+    editProfile: {
+      avatar: '',
+      serverAvatar: '',
+      nickname: ''
+    },
+    socialDetails: {
+      following: [],
+      followers: [],
+      likesReceived: []
+    }
   },
 
   onLoad() {
@@ -57,6 +68,7 @@ Page({
       this.setData({ showOnboardSheet: true });
     }
     this.refreshView();
+    this.loadSocialDetails();
   },
 
   noop() {},
@@ -117,7 +129,201 @@ Page({
   },
 
   onOpenSub(e) {
-    this.setData({ subPage: e.currentTarget.dataset.sub || '' });
+    const sub = e.currentTarget.dataset.sub || '';
+    this.setData({ subPage: sub });
+    if (sub === 'following' || sub === 'followers' || sub === 'likes') {
+      this.loadSocialDetails();
+    }
+  },
+
+  async loadSocialDetails() {
+    const res = await api.request('GET', '/api/me/social-details');
+    if (res && res.ok) {
+      const following = (res.following || []).map((item) => Object.assign({}, item, {
+        petAvatar: api.normalizeAssetUrl(item.petAvatar)
+      }));
+      const followers = (res.followers || []).map((item) => Object.assign({}, item, {
+        avatar: api.normalizeAssetUrl(item.avatar),
+        petAvatar: api.normalizeAssetUrl(item.petAvatar)
+      }));
+      const likesReceived = (res.likesReceived || []).map((item) => Object.assign({}, item, {
+        likerAvatar: api.normalizeAssetUrl(item.likerAvatar),
+        likerPetAvatar: api.normalizeAssetUrl(item.likerPetAvatar),
+        postThumb: api.normalizeAssetUrl(item.postThumb)
+      }));
+
+      const me = app.getCurrentUser();
+      if (me && res.counts) {
+        me.following = res.counts.following;
+        me.followers = res.counts.followers;
+        me.likesReceived = String(res.counts.likesReceived);
+      }
+
+      this.setData({
+        me,
+        socialDetails: { following, followers, likesReceived }
+      });
+      return;
+    }
+
+    // 离线兜底：从本地 store 构建我关注的宠物
+    const store = app.getStore();
+    const followedPets = (store.pets || [])
+      .filter((p) => p.followed && p.user_id !== app.globalData.currentUserId)
+      .map((p) => {
+        const owner = app.getUserById(p.user_id);
+        return {
+          petId: p.id,
+          petName: p.name,
+          petAvatar: api.normalizeAssetUrl(p.avatar),
+          breed: p.breed,
+          gender: p.gender,
+          ownerName: owner ? owner.nickname : '同城宠友',
+          followed: true
+        };
+      });
+    this.setData({
+      'socialDetails.following': followedPets
+    });
+  },
+
+  onOpenPetDocIfAny(e) {
+    const petId = e.currentTarget.dataset.petId;
+    if (!petId) return;
+    wx.navigateTo({ url: `/pages/pet-profile/index?petId=${petId}` });
+  },
+
+  async onToggleFollowFromSocial(e) {
+    const petId = e.currentTarget.dataset.petId;
+    if (!petId) return;
+    const pet = app.getPetById(petId);
+    if (pet) {
+      pet.followed = !pet.followed;
+    }
+    app.persistLocal();
+    await api.request('POST', `/api/pets/${encodeURIComponent(petId)}/follow`);
+    await this.loadSocialDetails();
+    this.refreshView();
+    wx.showToast({ title: pet && pet.followed ? '已关注毛孩子' : '已取消关注', icon: 'none' });
+  },
+
+  /* 更改自己的头像照片与昵称 */
+  onChangeMyAvatar() {
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      success: async (res) => {
+        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+        if (!path) return;
+        wx.showLoading({ title: '上传头像中...' });
+        const up = await api.uploadFile(path);
+        wx.hideLoading();
+        if (!up || !up.ok || !up.url) {
+          wx.showToast({ title: (up && up.error) || '头像上传失败', icon: 'none' });
+          return;
+        }
+        await this.saveMyProfile({
+          avatar: up.url,
+          serverAvatar: up.serverPath || up.url
+        });
+      }
+    });
+  },
+
+  onOpenEditProfile() {
+    const me = app.getCurrentUser();
+    this.setData({
+      showEditProfileSheet: true,
+      editProfile: {
+        avatar: me.avatar,
+        serverAvatar: me.avatar,
+        nickname: me.nickname
+      }
+    });
+  },
+
+  onChooseMyAvatarInSheet() {
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      success: async (res) => {
+        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+        if (!path) return;
+        wx.showLoading({ title: '上传头像中...' });
+        const up = await api.uploadFile(path);
+        wx.hideLoading();
+        if (up && up.ok && up.url) {
+          this.setData({
+            'editProfile.avatar': up.url,
+            'editProfile.serverAvatar': up.serverPath || up.url
+          });
+        } else {
+          wx.showToast({ title: (up && up.error) || '头像上传失败', icon: 'none' });
+        }
+      }
+    });
+  },
+
+  onPickProfilePresetAvatar(e) {
+    const url = e.currentTarget.dataset.url;
+    this.setData({
+      'editProfile.avatar': url,
+      'editProfile.serverAvatar': url
+    });
+  },
+
+  onEditNickInput(e) {
+    this.setData({ 'editProfile.nickname': e.detail.value });
+  },
+
+  async onSubmitProfileEdit() {
+    const ep = this.data.editProfile;
+    const nick = (ep.nickname || '').trim();
+    if (!nick) {
+      wx.showToast({ title: '昵称不能为空', icon: 'none' });
+      return;
+    }
+    const err = app.checkContentSafety(nick);
+    if (err) {
+      wx.showToast({ title: err, icon: 'none' });
+      return;
+    }
+    const ok = await this.saveMyProfile({
+      avatar: ep.avatar,
+      serverAvatar: ep.serverAvatar || ep.avatar,
+      nickname: nick
+    });
+    if (ok) {
+      this.setData({ showEditProfileSheet: false });
+    }
+  },
+
+  async saveMyProfile(patch) {
+    const me = app.getCurrentUser();
+    const res = await api.request('PUT', '/api/me/profile', {
+      avatar: patch.serverAvatar || patch.avatar,
+      nickname: patch.nickname
+    });
+    if (res && res.httpStatus >= 400) {
+      wx.showToast({ title: res.error || '资料保存失败', icon: 'none' });
+      return false;
+    }
+    if (me) {
+      if (patch.avatar) me.avatar = patch.avatar;
+      if (patch.nickname) me.nickname = patch.nickname;
+    }
+    const store = app.getStore();
+    if (store.currentUser) {
+      if (patch.avatar) store.currentUser.avatar = patch.avatar;
+      if (patch.nickname) store.currentUser.nickname = patch.nickname;
+    }
+    app.persistLocal();
+    app.notifyListeners();
+    this.refreshView();
+    wx.showToast({ title: '✓ 个人头像与资料已更新', icon: 'success' });
+    return true;
   },
 
   onJumpWalkTeam(e) {
@@ -148,7 +354,11 @@ Page({
   },
 
   onCloseSheets() {
-    this.setData({ showOnboardSheet: false, showDeleteSheet: false });
+    this.setData({
+      showOnboardSheet: false,
+      showDeleteSheet: false,
+      showEditProfileSheet: false
+    });
   },
 
   onChoosePetAvatar() {

@@ -1,4 +1,9 @@
 <view class="chat-page">
+  <view class="nav-back-bar">
+    <view class="nav-back-btn" bindtap="onGoBack">‹ 返回上一页</view>
+    <text class="nav-back-title">{{conv.title || '宠友会话'}}</text>
+    <view class="nav-back-spacer"></view>
+  </view>
   <!-- 顶部身份与合规操作条 -->
   <view class="chat-subbar">
     <text class="t-muted">正在以「{{activePet.name}}」身份对话</text>

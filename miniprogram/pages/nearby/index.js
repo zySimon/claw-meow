@@ -3,9 +3,25 @@ const api = require('../../utils/api');
 
 const DEFAULT_CENTER = { lat: 31.8162, lng: 117.2234 };
 
+function calcMeters(lat1, lng1, lat2, lng2) {
+  const r = 6371000;
+  const toRad = (d) => (Number(d) * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return Math.round(r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))));
+}
+
 Page({
   data: {
     currentCity: '合肥',
+    userLocation: DEFAULT_CENTER,
+    locationLabel: '合肥·天鹅湖片区',
+    locationModeText: '腾讯地图',
+    locating: false,
+    isLiveTracking: false,
+    activeParkId: '',
     viewMode: 'split',
     speciesFilter: 'all',
     speciesTabs: [
@@ -40,10 +56,15 @@ Page({
   onLoad() {
     this._syncFn = () => this.refreshView();
     app.subscribe(this._syncFn);
+    if (wx.createMapContext) {
+      this.mapCtx = wx.createMapContext('nearbyMap', this);
+    }
+    this.locateMe(true);
   },
 
   onUnload() {
     app.unsubscribe(this._syncFn);
+    this.stopLiveTracking();
   },
 
   onShow() {
@@ -63,11 +84,18 @@ Page({
 
   refreshView(preferPetId) {
     const store = app.getStore();
+    const curLoc = this.data.userLocation || DEFAULT_CENTER;
     const myPets = app.getMyPets();
     const activePet = app.getActivePet();
 
     const list = (store.pets || [])
       .filter((p) => p.user_id !== app.globalData.currentUserId && p.fuzzyDistanceM > 0 && !app.isBlocked(p.user_id))
+      .map((p) => {
+        const dist = (p.fuzzyLat && p.fuzzyLng)
+          ? Math.max(200, calcMeters(curLoc.lat, curLoc.lng, p.fuzzyLat, p.fuzzyLng))
+          : p.fuzzyDistanceM;
+        return Object.assign({}, p, { fuzzyDistanceM: dist });
+      })
       .filter((p) => {
         if (this.data.speciesFilter === 'dog' && p.species !== 'dog') return false;
         if (this.data.speciesFilter === 'cat' && p.species !== 'cat') return false;
@@ -90,17 +118,17 @@ Page({
     const curSelId = preferPetId || (this.data.selectedPet && this.data.selectedPet.id) || (list[0] && list[0].id);
     const selectedPet = list.find((x) => x.id === curSelId) || list[0] || null;
 
-    /* 构建微信原生 <map> markers（含我的模糊中心点 + 附近宠物大头针） */
+    /* 构建微信原生 <map> markers（含我的实时模糊定位中心点 + 附近宠物大头针） */
     const markers = [
       {
         id: 999,
-        latitude: DEFAULT_CENTER.lat,
-        longitude: DEFAULT_CENTER.lng,
+        latitude: curLoc.lat,
+        longitude: curLoc.lng,
         iconPath: activePet.markerIcon || '/assets/avatars/golden_park.jpg',
         width: 36,
         height: 36,
         callout: {
-          content: `📍 我·${activePet.name}（模糊保护中）`,
+          content: `📍 我·${activePet.name}（200-500m模糊保护）`,
           color: '#FFFFFF',
           fontSize: 11,
           borderRadius: 10,
@@ -115,8 +143,8 @@ Page({
       const isSel = selectedPet && selectedPet.id === pet.id;
       markers.push({
         id: pet.markerNumId,
-        latitude: pet.fuzzyLat || (DEFAULT_CENTER.lat + 0.002),
-        longitude: pet.fuzzyLng || (DEFAULT_CENTER.lng + 0.002),
+        latitude: pet.fuzzyLat || (curLoc.lat + 0.002),
+        longitude: pet.fuzzyLng || (curLoc.lng + 0.002),
         iconPath: pet.markerIcon || pet.avatar,
         width: isSel ? 44 : 36,
         height: isSel ? 44 : 36,
@@ -134,8 +162,8 @@ Page({
 
     const circles = [
       {
-        latitude: DEFAULT_CENTER.lat,
-        longitude: DEFAULT_CENTER.lng,
+        latitude: curLoc.lat,
+        longitude: curLoc.lng,
         radius: 380,
         color: '#FF7A3D66',
         fillColor: '#FF7A3D14',
@@ -145,15 +173,16 @@ Page({
 
     this.setData({
       currentCity: (store.preferences && store.preferences.currentCity) || '合肥',
+      locationLabel: this.data.locationLabel || (store.preferences && store.preferences.lastAddress) || '合肥·天鹅湖片区',
       myPets,
       parks: app.globalData.parks,
       nearbyPets: list,
       selectedPet,
       markers,
       circles,
-      mapCenter: selectedPet
-        ? { lat: selectedPet.fuzzyLat || DEFAULT_CENTER.lat, lng: selectedPet.fuzzyLng || DEFAULT_CENTER.lng }
-        : DEFAULT_CENTER
+      mapCenter: selectedPet && preferPetId
+        ? { lat: selectedPet.fuzzyLat || curLoc.lat, lng: selectedPet.fuzzyLng || curLoc.lng }
+        : curLoc
     });
     app.syncTabBar(this, 1);
   },
@@ -182,9 +211,166 @@ Page({
     this.setData({ mapScale: Math.max(12, this.data.mapScale - 1) });
   },
 
+  onLocateMe(e) {
+    const silent = e === true;
+    this.locateMe(silent);
+  },
+
+  locateMe(silent) {
+    if (!wx.getLocation) {
+      this.applyCoordinates(DEFAULT_CENTER.lat, DEFAULT_CENTER.lng, '腾讯地图', '合肥·天鹅湖片区', silent);
+      return;
+    }
+    this.setData({ locating: true });
+    wx.getLocation({
+      type: 'gcj02',
+      isHighAccuracy: true,
+      success: (res) => {
+        this.applyCoordinates(res.latitude, res.longitude, '已定位', '', silent);
+        if (this.mapCtx && this.mapCtx.moveToLocation) {
+          try { this.mapCtx.moveToLocation(); } catch (err) {}
+        }
+      },
+      fail: () => {
+        this.setData({ locating: false });
+        this.applyCoordinates(DEFAULT_CENTER.lat, DEFAULT_CENTER.lng, '天鹅湖演示点', '合肥·天鹅湖片区', true);
+        if (!silent) {
+          wx.showModal({
+            title: '开启实时定位权限',
+            content: '请在右上角设置中开启位置信息授权，或在模拟器底栏设置当前经纬度；当前已为你定位到「合肥·天鹅湖片区」。',
+            confirmText: '去设置',
+            confirmColor: '#FF7A3D',
+            success: (r) => {
+              if (r.confirm && wx.openSetting) {
+                wx.openSetting();
+              }
+            }
+          });
+        }
+      }
+    });
+  },
+
+  async applyCoordinates(lat, lng, modeText, customLabel, silent) {
+    const loc = { lat: Number(lat), lng: Number(lng) };
+    let nextLabel = customLabel || `实时定位 (${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)})`;
+    let nextCity = this.data.currentCity;
+
+    const store = app.getStore();
+    if (store.preferences) {
+      store.preferences.lastLat = loc.lat;
+      store.preferences.lastLng = loc.lng;
+    }
+
+    const res = await api.request('PUT', '/api/me/location', {
+      lat: loc.lat,
+      lng: loc.lng,
+      address: customLabel || undefined
+    });
+
+    if (res && res.ok) {
+      if (res.location) {
+        nextCity = res.location.city || nextCity;
+        nextLabel = customLabel || res.location.address || nextLabel;
+        if (store.preferences) {
+          store.preferences.currentCity = nextCity;
+          store.preferences.lastAddress = nextLabel;
+        }
+      }
+      if (Array.isArray(res.parks) && res.parks.length) {
+        app.globalData.parks = res.parks;
+      }
+    } else if (customLabel && store.preferences) {
+      store.preferences.lastAddress = customLabel;
+    }
+
+    app.persistLocal();
+    this.setData({
+      locating: false,
+      userLocation: loc,
+      mapCenter: loc,
+      mapScale: 15,
+      currentCity: nextCity,
+      locationLabel: nextLabel,
+      locationModeText: modeText || '腾讯地图'
+    }, () => this.refreshView());
+
+    if (!silent) {
+      wx.showToast({ title: `📍 ${nextLabel}`, icon: 'none' });
+    }
+  },
+
+  onToggleLiveTracking() {
+    if (this.data.isLiveTracking) {
+      this.stopLiveTracking();
+      wx.showToast({ title: '已关闭实时位置追踪', icon: 'none' });
+      return;
+    }
+    if (!wx.startLocationUpdate || !wx.onLocationChange) {
+      wx.showToast({ title: '当前基础库不支持持续位置监听', icon: 'none' });
+      return;
+    }
+    this._lastTrackAt = 0;
+    this._onLocChange = (res) => {
+      const now = Date.now();
+      if (now - (this._lastTrackAt || 0) < 6000) return;
+      this._lastTrackAt = now;
+      this.applyCoordinates(res.latitude, res.longitude, '实时追踪中', '', true);
+    };
+    wx.startLocationUpdate({
+      success: () => {
+        wx.onLocationChange(this._onLocChange);
+        this.setData({ isLiveTracking: true, locationModeText: '实时追踪中' });
+        wx.showToast({ title: '📡 已开启实时定位追踪', icon: 'none' });
+      },
+      fail: () => {
+        this.setData({ isLiveTracking: false });
+        this.locateMe(false);
+      }
+    });
+  },
+
+  stopLiveTracking() {
+    if (this._onLocChange && wx.offLocationChange) {
+      try { wx.offLocationChange(this._onLocChange); } catch (err) {}
+      this._onLocChange = null;
+    }
+    if (this.data.isLiveTracking && wx.stopLocationUpdate) {
+      try { wx.stopLocationUpdate(); } catch (err) {}
+    }
+    if (this.data.isLiveTracking) {
+      this.setData({ isLiveTracking: false, locationModeText: '已定位' });
+    }
+  },
+
+  onChooseTencentLocation() {
+    if (!wx.chooseLocation) {
+      wx.showToast({ title: '请在微信客户端使用地图选点', icon: 'none' });
+      return;
+    }
+    wx.chooseLocation({
+      latitude: this.data.userLocation.lat,
+      longitude: this.data.userLocation.lng,
+      success: (res) => {
+        const label = res.name || res.address || '腾讯地图选点';
+        this.applyCoordinates(res.latitude, res.longitude, '地图选点', label, false);
+      },
+      fail: () => {
+        wx.showToast({ title: '可点右侧公园快速聚焦', icon: 'none' });
+      }
+    });
+  },
+
+  onFocusPark(e) {
+    const pid = e.currentTarget.dataset.id;
+    const park = (this.data.parks || []).find((p) => p.id === pid);
+    if (!park) return;
+    this.setData({ activeParkId: pid });
+    this.applyCoordinates(park.lat, park.lng, '公园定位', park.name, false);
+  },
+
   onResetCenter() {
-    this.setData({ mapCenter: DEFAULT_CENTER, mapScale: 15 });
-    wx.showToast({ title: '已回到模糊保护中心点', icon: 'none' });
+    this.locateMe(false);
   },
 
   /* 地图大头针点击 -> 联动滚动高亮下方列表对应卡片 */

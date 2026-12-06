@@ -182,6 +182,38 @@
       return request('POST', `/api/events/${encodeURIComponent(eventId)}/signup`, { petId });
     },
 
+    createEvent(payload) {
+      return request('POST', '/api/events', payload);
+    },
+
+    createGroup(payload) {
+      return request('POST', '/api/groups', payload);
+    },
+
+    updateLocation(payload) {
+      return request('PUT', '/api/me/location', payload);
+    },
+
+    reverseGeocode(lat, lng) {
+      return request('GET', `/api/map/reverse-geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+    },
+
+    nearbyParks(lat, lng, keyword) {
+      return request('GET', `/api/map/nearby-parks?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}&keyword=${encodeURIComponent(keyword || '公园')}`);
+    },
+
+    updateProfile(payload) {
+      return request('PUT', '/api/me/profile', payload);
+    },
+
+    updatePet(petId, payload) {
+      return request('PUT', `/api/pets/${encodeURIComponent(petId)}`, payload);
+    },
+
+    getSocialDetails() {
+      return request('GET', '/api/me/social-details');
+    },
+
     joinGroup(groupId, activePetName) {
       return request('POST', `/api/groups/${encodeURIComponent(groupId)}/join`, { activePetName });
     },

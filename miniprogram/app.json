@@ -57,7 +57,9 @@
   },
   "requiredPrivateInfos": [
     "getLocation",
-    "chooseLocation"
+    "chooseLocation",
+    "onLocationChange",
+    "startLocationUpdate"
   ],
   "style": "v2",
   "sitemapLocation": "sitemap.json",

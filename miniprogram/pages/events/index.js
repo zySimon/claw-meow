@@ -22,6 +22,40 @@ Page({
       startTime: '周日 16:00',
       maxMembers: 8,
       safetyTags: ['需牵绳', '已打疫苗', '禁发情期']
+    },
+    presetCovers: [
+      '/assets/images/lawn_event.jpg',
+      '/assets/images/indoor_party.jpg',
+      '/assets/images/golden_park.jpg',
+      '/assets/images/corgi_walk.jpg',
+      '/assets/images/ragdoll_sun.jpg'
+    ],
+    showCreateEventSheet: false,
+    eventCategoryOptions: ['周末遛狗', '室内派对', '猫咪专场', '萌宠摄影'],
+    feeOptions: ['免费报名', 'AA制'],
+    eventMaxOptions: [15, 30, 50],
+    eventDraft: {
+      coverUrl: '/assets/images/lawn_event.jpg',
+      serverCoverUrl: './assets/images/lawn_event.jpg',
+      title: '',
+      locationName: '天鹅湖公园南草坪',
+      lat: 31.8162,
+      lng: 117.2234,
+      startTime: '周六 14:30',
+      maxMembers: 20,
+      categoryTag: '周末遛狗',
+      feeTag: '免费报名',
+      safetyTags: ['需牵绳', '已打疫苗'],
+      desc: ''
+    },
+    showCreateGroupSheet: false,
+    groupTagOptions: ['合肥同城 · 品种群', '政务区 · 遛狗群', '合肥同城 · 猫咪群', '合肥同城 · 小型犬'],
+    groupDraft: {
+      avatar: '/assets/images/golden_park.jpg',
+      serverAvatar: './assets/images/golden_park.jpg',
+      name: '',
+      regionTag: '合肥同城 · 品种群',
+      hotTopic: ''
     }
   },
 
@@ -36,6 +70,10 @@ Page({
   },
 
   noop() {},
+
+  onGoBack() {
+    app.navigateBackSafe('/pages/home/index');
+  },
 
   buildRouteOverlay(team) {
     const baseLat = team.lat || 31.8162;
@@ -334,5 +372,314 @@ Page({
 
     this.setData({ showCreateSheet: false, detailTeamId: teamId }, () => this.refreshView());
     wx.showToast({ title: '🚩 组队发布成功！', icon: 'none' });
+  },
+
+  /* ---------------- 创建同城活动 ---------------- */
+  onOpenCreateEventSheet() {
+    this.setData({ showCreateEventSheet: true });
+  },
+
+  onCloseCreateEventSheet() {
+    this.setData({ showCreateEventSheet: false });
+  },
+
+  onChooseEventCover() {
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      success: async (res) => {
+        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+        if (!path) return;
+        wx.showLoading({ title: '上传封面中...' });
+        const up = await api.uploadFile(path);
+        wx.hideLoading();
+        if (up && up.ok && up.url) {
+          this.setData({
+            'eventDraft.coverUrl': up.url,
+            'eventDraft.serverCoverUrl': up.serverPath || up.url
+          });
+        } else {
+          wx.showToast({ title: (up && up.error) || '封面上传失败', icon: 'none' });
+        }
+      }
+    });
+  },
+
+  onPickEventCoverPreset(e) {
+    const url = e.currentTarget.dataset.url;
+    this.setData({
+      'eventDraft.coverUrl': url,
+      'eventDraft.serverCoverUrl': url
+    });
+  },
+
+  onEventTitleInput(e) {
+    this.setData({ 'eventDraft.title': e.detail.value });
+  },
+
+  onEventLocationInput(e) {
+    this.setData({ 'eventDraft.locationName': e.detail.value });
+  },
+
+  onEventTimeInput(e) {
+    this.setData({ 'eventDraft.startTime': e.detail.value });
+  },
+
+  onEventDescInput(e) {
+    this.setData({ 'eventDraft.desc': e.detail.value });
+  },
+
+  onPickEventPark(e) {
+    const name = e.currentTarget.dataset.park;
+    const park = (this.data.parks || []).find((p) => p.name === name);
+    this.setData({
+      'eventDraft.locationName': name,
+      'eventDraft.lat': park ? park.lat : 31.8162,
+      'eventDraft.lng': park ? park.lng : 117.2234
+    });
+  },
+
+  onChooseEventLocation() {
+    if (!wx.chooseLocation) {
+      wx.showToast({ title: '请在真机或新版开发者工具使用选点', icon: 'none' });
+      return;
+    }
+    wx.chooseLocation({
+      latitude: this.data.eventDraft.lat || 31.8162,
+      longitude: this.data.eventDraft.lng || 117.2234,
+      success: (res) => {
+        this.setData({
+          'eventDraft.locationName': res.name || res.address || '天鹅湖公园南草坪',
+          'eventDraft.lat': res.latitude,
+          'eventDraft.lng': res.longitude
+        });
+      }
+    });
+  },
+
+  onPickEventCat(e) {
+    this.setData({ 'eventDraft.categoryTag': e.currentTarget.dataset.cat });
+  },
+
+  onPickEventMax(e) {
+    this.setData({ 'eventDraft.maxMembers': Number(e.currentTarget.dataset.max) });
+  },
+
+  onPickEventFee(e) {
+    this.setData({ 'eventDraft.feeTag': e.currentTarget.dataset.fee });
+  },
+
+  onToggleEventRule(e) {
+    const rule = e.currentTarget.dataset.rule;
+    const list = (this.data.eventDraft.safetyTags || []).slice();
+    const idx = list.indexOf(rule);
+    if (idx !== -1) {
+      if (list.length > 1) list.splice(idx, 1);
+    } else {
+      list.push(rule);
+    }
+    this.setData({ 'eventDraft.safetyTags': list });
+  },
+
+  async onSubmitCreateEvent() {
+    const d = this.data.eventDraft;
+    const title = (d.title || '').trim();
+    if (!title) {
+      wx.showToast({ title: '请填写活动标题', icon: 'none' });
+      return;
+    }
+    const err = app.checkContentSafety(title + ' ' + (d.desc || ''));
+    if (err) {
+      wx.showToast({ title: err, icon: 'none' });
+      return;
+    }
+
+    const activePet = app.getActivePet();
+    const city = (app.getStore().preferences && app.getStore().preferences.currentCity) || '合肥';
+    const evId = 'ev_' + Date.now();
+    const eventTags = [
+      { label: d.categoryTag, style: d.categoryTag === '猫咪专场' ? 'female' : 'warm' },
+      { label: d.feeTag, style: 'safe' }
+    ];
+    const desc = (d.desc || '').trim() || `同城宠友发起的「${title}」，欢迎牵绳带疫苗本共赴草坪聚会~`;
+
+    const res = await api.request('POST', '/api/events', {
+      id: evId,
+      petId: activePet.id,
+      title,
+      city,
+      location_name: d.locationName || '天鹅湖公园南草坪',
+      lat: d.lat || 31.8162,
+      lng: d.lng || 117.2234,
+      start_time: d.startTime || '周六 14:30',
+      max_members: d.maxMembers || 20,
+      cover_url: d.serverCoverUrl || d.coverUrl,
+      event_tags: eventTags,
+      safety_tags: d.safetyTags,
+      desc
+    });
+    if (res && res.httpStatus >= 400) {
+      wx.showToast({ title: res.error || '活动创建失败', icon: 'none' });
+      return;
+    }
+
+    const store = app.getStore();
+    store.walk_teams.unshift({
+      id: evId,
+      creator_id: app.globalData.currentUserId,
+      organizerRole: '宠友发起',
+      title,
+      type: 'event',
+      city,
+      location_name: d.locationName || '天鹅湖公园南草坪',
+      lat: d.lat || 31.8162,
+      lng: d.lng || 117.2234,
+      start_time: d.startTime || '周六 14:30',
+      current_members: 1,
+      max_members: d.maxMembers || 20,
+      cover_url: d.coverUrl,
+      event_tags: eventTags,
+      safety_tags: d.safetyTags,
+      joined: true,
+      desc
+    });
+    app.persistLocal();
+    app.notifyListeners();
+    this.setData({
+      showCreateEventSheet: false,
+      'eventDraft.title': '',
+      'eventDraft.desc': ''
+    }, () => this.refreshView());
+    wx.showToast({ title: '🎉 同城活动已发布！', icon: 'success' });
+  },
+
+  /* ---------------- 创建兴趣小组 ---------------- */
+  onOpenCreateGroupSheet() {
+    this.setData({ showCreateGroupSheet: true });
+  },
+
+  onCloseCreateGroupSheet() {
+    this.setData({ showCreateGroupSheet: false });
+  },
+
+  onChooseGroupAvatar() {
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      success: async (res) => {
+        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
+        if (!path) return;
+        wx.showLoading({ title: '上传头像中...' });
+        const up = await api.uploadFile(path);
+        wx.hideLoading();
+        if (up && up.ok && up.url) {
+          this.setData({
+            'groupDraft.avatar': up.url,
+            'groupDraft.serverAvatar': up.serverPath || up.url
+          });
+        } else {
+          wx.showToast({ title: (up && up.error) || '头像上传失败', icon: 'none' });
+        }
+      }
+    });
+  },
+
+  onPickGroupAvatarPreset(e) {
+    const url = e.currentTarget.dataset.url;
+    this.setData({
+      'groupDraft.avatar': url,
+      'groupDraft.serverAvatar': url
+    });
+  },
+
+  onGroupNameInput(e) {
+    this.setData({ 'groupDraft.name': e.detail.value });
+  },
+
+  onPickGroupTag(e) {
+    this.setData({ 'groupDraft.regionTag': e.currentTarget.dataset.tag });
+  },
+
+  onGroupTagInput(e) {
+    this.setData({ 'groupDraft.regionTag': e.detail.value });
+  },
+
+  onGroupTopicInput(e) {
+    this.setData({ 'groupDraft.hotTopic': e.detail.value });
+  },
+
+  async onSubmitCreateGroup() {
+    const d = this.data.groupDraft;
+    const name = (d.name || '').trim();
+    if (!name) {
+      wx.showToast({ title: '请填写兴趣小组名称', icon: 'none' });
+      return;
+    }
+    const hotTopic = (d.hotTopic || '').trim() || '欢迎同城家长进群约遛、分享科学喂养经验~';
+    const regionTag = (d.regionTag || '').trim() || '合肥同城 · 品种群';
+    const err = app.checkContentSafety(name + ' ' + regionTag + ' ' + hotTopic);
+    if (err) {
+      wx.showToast({ title: err, icon: 'none' });
+      return;
+    }
+
+    const activePet = app.getActivePet();
+    const grpId = 'grp_' + Date.now();
+    const convId = 'conv_' + grpId;
+
+    const res = await api.request('POST', '/api/groups', {
+      id: grpId,
+      name,
+      regionTag,
+      hotTopic,
+      avatar: d.serverAvatar || d.avatar,
+      activePetName: activePet.name
+    });
+    if (res && res.httpStatus >= 400) {
+      wx.showToast({ title: res.error || '创建小组失败', icon: 'none' });
+      return;
+    }
+
+    const store = app.getStore();
+    store.interestGroups.unshift({
+      id: grpId,
+      name,
+      regionTag,
+      membersCount: 1,
+      todayPosts: 1,
+      avatar: d.avatar,
+      joined: true,
+      conversationId: convId,
+      hotTopic
+    });
+    store.conversations.unshift({
+      id: convId,
+      isGroup: true,
+      title: '🐾 ' + name,
+      avatar: d.avatar,
+      unreadCount: 0,
+      updatedText: '刚刚',
+      scheduleBanner: '🔥 今日群话题：' + hotTopic,
+      messages: [
+        {
+          id: 'gm_' + Date.now(),
+          sender: 'them',
+          senderName: '群主·热心宠友',
+          msg_type: 'text',
+          content: `欢迎加入「${name}」！群主「${activePet.name}」已开启首期话题：${hotTopic}`,
+          created_at: '刚刚'
+        }
+      ]
+    });
+    app.persistLocal();
+    app.notifyListeners();
+    this.setData({
+      showCreateGroupSheet: false,
+      'groupDraft.name': '',
+      'groupDraft.hotTopic': ''
+    }, () => this.refreshView());
+    wx.showToast({ title: '🐾 小组与群聊已开通！', icon: 'success' });
   }
 });

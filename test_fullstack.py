@@ -81,7 +81,7 @@ def run_tests():
     assert code == 200 and res["ok"], f"Health check failed: {res}"
 
     # 2. 安全边界校验：禁止通过静态服务下载后端源码或 .db 文件
-    for secret_path in ("/database.py", "/auth.py", "/storage.py", "/app.py", "/data/zhuayouquan.db"):
+    for secret_path in ("/database.py", "/auth.py", "/storage.py", "/map_service.py", "/app.py", "/data/zhuayouquan.db"):
         code_sec, _ = api_call("GET", secret_path)
         assert code_sec == 403, f"Expected 403 on {secret_path}, got {code_sec}"
 
@@ -231,14 +231,91 @@ def run_tests():
     code, _ = api_call("POST", "/api/blacklist", {"userId": "u_test_bad", "nickname": "测试拉黑号"}, token=token_a)
     assert code == 201
 
-    # 10. 清理测试上传文件 & 重置干净初始种子库
+    # 10. 新增：腾讯地图实时定位 / 逆地址解析 / 周边公园查询
+    code, geo_res = api_call("GET", "/api/map/reverse-geocode?lat=31.7685&lng=117.3021", token=token_a)
+    assert code == 200 and geo_res["ok"] and geo_res["city"] == "合肥"
+
+    code, parks_res = api_call("GET", "/api/map/nearby-parks?lat=31.7685&lng=117.3021", token=token_a)
+    assert code == 200 and parks_res["ok"] and len(parks_res["parks"]) >= 4
+    assert parks_res["parks"][0]["distanceM"] <= parks_res["parks"][-1]["distanceM"]
+
+    code, loc_res = api_call("PUT", "/api/me/location", {"lat": 31.7685, "lng": 117.3021}, token=token_a)
+    assert code == 200 and loc_res["ok"] and loc_res["location"]["city"] == "合肥"
+    for np in loc_res["nearbyPets"]:
+        assert "raw_lat" not in np and "raw_lng" not in np
+        assert np["fuzzyDistanceM"] >= 200
+
+    # 11. 新增：用户自己照片与资料更改 + 宠物照片修改 & 越权 403 校验
+    code, prof_res = api_call("PUT", "/api/me/profile", {
+        "avatar": up_ok["url"],
+        "nickname": "七喜麻麻",
+    }, token=token_a)
+    assert code == 200 and prof_res["ok"]
+    assert prof_res["user"]["avatar"] == up_ok["url"] and prof_res["user"]["nickname"] == "七喜麻麻"
+
+    code, me_a2 = api_call("GET", "/api/auth/me", token=token_a)
+    assert code == 200 and me_a2["user"]["avatar"] == up_ok["url"]
+
+    code, pet_upd = api_call("PUT", "/api/pets/pet_qixi", {"avatar": up_ok["url"]}, token=token_a)
+    assert code == 200 and pet_upd["ok"] and pet_upd["pet"]["avatar"] == up_ok["url"]
+
+    code, pet_forbid = api_call("PUT", "/api/pets/pet_lucky", {"name": "偷改"}, token=token_a)
+    assert code == 403
+
+    # 12. 新增：查看我的关注、我的粉丝、谁赞了我（含跨账号点赞联动）
+    code, soc_res = api_call("GET", "/api/me/social-details", token=token_a)
+    assert code == 200 and soc_res["ok"]
+    assert soc_res["counts"]["following"] >= 2
+    assert soc_res["counts"]["followers"] >= 3
+    assert soc_res["counts"]["likesReceived"] >= 3
+    prev_likes = soc_res["counts"]["likesReceived"]
+
+    # 用户 B 点赞用户 A 的新动态 post_test_1，谁赞了我应实时 +1
+    code, like_b = api_call("POST", "/api/posts/post_test_1/like", {}, token=token_b)
+    assert code == 200 and like_b["liked"] is True
+    code, soc_res2 = api_call("GET", "/api/me/social-details", token=token_a)
+    assert code == 200 and soc_res2["counts"]["likesReceived"] == prev_likes + 1
+    assert any(item["postId"] == "post_test_1" and item["likerUserId"] == "u_lucky" for item in soc_res2["likesReceived"])
+
+    # 13. 新增：同城活动创建（含敏感词拦截 422）与兴趣小组创建（含自动群聊开通）
+    code, ev_bad = api_call("POST", "/api/events", {"title": "代购微商线下推销"}, token=token_a)
+    assert code == 422 and ev_bad.get("auditBlocked") is True
+
+    code, ev_ok = api_call("POST", "/api/events", {
+        "id": "ev_test_created",
+        "petId": "pet_test_shiba",
+        "title": "天鹅湖周末日落牵绳散步会",
+        "location_name": "天鹅湖公园南草坪",
+        "start_time": "周日 17:00",
+        "max_members": 30,
+        "cover_url": up_ok["url"],
+        "safety_tags": ["需牵绳", "已打疫苗"],
+    }, token=token_a)
+    assert code == 201 and ev_ok["ok"] and ev_ok["event"]["id"] == "ev_test_created"
+
+    code, grp_ok = api_call("POST", "/api/groups", {
+        "id": "grp_test_shiba",
+        "name": "合肥柴犬微笑联盟",
+        "regionTag": "合肥同城 · 品种群",
+        "hotTopic": "周末大家常去天鹅湖还是绿轴草坪呀？",
+        "avatar": up_ok["url"],
+        "activePetName": "小柴豆豆",
+    }, token=token_a)
+    assert code == 201 and grp_ok["ok"] and grp_ok["conversationId"] == "conv_grp_test_shiba"
+
+    code, boot_after = api_call("GET", "/api/bootstrap", token=token_a)
+    assert any(x["id"] == "ev_test_created" for x in boot_after["data"]["walk_teams"])
+    assert any(g["id"] == "grp_test_shiba" for g in boot_after["data"]["interestGroups"])
+    assert any(c["id"] == "conv_grp_test_shiba" for c in boot_after["data"]["conversations"])
+
+    # 14. 清理测试上传文件 & 重置干净初始种子库
     uploads_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "uploads")
     if os.path.isdir(uploads_dir):
         shutil.rmtree(uploads_dir)
     code, reset_res = api_call("POST", "/api/admin/reset-demo", {})
     assert code == 200 and reset_res["ok"]
 
-    print("✅ 生产级全栈测试全部通过（JWT 401 鉴权 / 多用户 code2Session / 真实二进制上传 / 跨用户双向约遛 / 隐私脱敏 / 敏感词拦截）！")
+    print("✅ 生产级全栈测试全部通过（含定位/腾讯公园/头像资料/关注粉丝赞/活动与小组创建/JWT/脱敏/审核）！")
 
 
 if __name__ == "__main__":

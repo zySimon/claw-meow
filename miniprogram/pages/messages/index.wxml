@@ -21,7 +21,7 @@
   <view wx:if="{{activeCat}}" class="zyq-card cat-drawer">
     <view class="cat-drawer-head">
       <text class="t-subtitle" style="font-size:27rpx;">{{activeCatTitle}}</text>
-      <text class="read-all-link" data-cat="" bindtap="onToggleCategory">收起</text>
+      <text class="read-all-link" data-cat="" bindtap="onToggleCategory">‹ 返回消息列表</text>
     </view>
 
     <block wx:if="{{activeCat === 'walks'}}">

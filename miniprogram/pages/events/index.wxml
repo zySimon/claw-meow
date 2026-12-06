@@ -5,6 +5,7 @@
   <block wx:if="{{detailTeam}}">
     <view class="detail-top-switch">
       <view class="back-pill" bindtap="onCloseTeamDetail">‹ 返回组队列表</view>
+      <view class="back-pill" bindtap="onGoBack">‹ 返回上一页</view>
       <view class="new-team-link" bindtap="onOpenCreateSheet">+ 我也要发起组队</view>
     </view>
 
@@ -89,6 +90,11 @@
 
   <!-- 活动社群主列表（还原设计稿第 1 屏：同城活动 | 兴趣小组 | 遛宠组队） -->
   <block wx:else>
+    <view class="nav-back-bar">
+      <view class="nav-back-btn" bindtap="onGoBack">‹ 返回上一页</view>
+      <text class="nav-back-title">活动与同城社群</text>
+      <view class="nav-back-spacer"></view>
+    </view>
     <view class="events-subnav">
       <view class="ev-tab {{subTab === 'activities' ? 'is-active' : ''}}" data-tab="activities" bindtap="onSwitchTab">同城活动</view>
       <view class="ev-tab {{subTab === 'groups' ? 'is-active' : ''}}" data-tab="groups" bindtap="onSwitchTab">兴趣小组</view>
@@ -98,6 +104,14 @@
     <view class="events-body">
       <!-- 1. 同城活动 -->
       <block wx:if="{{subTab === 'activities'}}">
+        <view class="launch-card" bindtap="onOpenCreateEventSheet">
+          <view>
+            <view style="font-size:29rpx;font-weight:700;">🎉 发起一场同城宠友活动</view>
+            <view style="font-size:22rpx;opacity:0.92;margin-top:4rpx;">定活动封面 · 地图选地点 · 设人数与文明规范</view>
+          </view>
+          <view class="launch-white-btn">+ 发起活动</view>
+        </view>
+
         <view wx:for="{{activities}}" wx:key="id" class="zyq-card activity-card">
           <view class="act-banner">
             <image class="act-banner-img" src="{{item.cover_url}}" mode="aspectFill" />
@@ -132,6 +146,14 @@
 
       <!-- 2. 兴趣小组 -->
       <block wx:elif="{{subTab === 'groups'}}">
+        <view class="launch-card" bindtap="onOpenCreateGroupSheet">
+          <view>
+            <view style="font-size:29rpx;font-weight:700;">🐾 创建同城兴趣小组</view>
+            <view style="font-size:22rpx;opacity:0.92;margin-top:4rpx;">按品种或片区建群 · 自动开通群聊约遛互助</view>
+          </view>
+          <view class="launch-white-btn">+ 创建小组</view>
+        </view>
+
         <view class="group-tip">🐾 同城同品种毛孩子家长都在这，入群约遛、问医院超方便</view>
         <view wx:for="{{groups}}" wx:key="id" class="zyq-card grp-card">
           <view class="grp-top">
@@ -229,6 +251,134 @@
       </view>
 
       <view class="btn-primary" bindtap="onSubmitCreateTeam">🚩 发布组队并生成路线页</view>
+    </view>
+  </view>
+
+  <!-- 发起同城活动弹窗 -->
+  <view wx:if="{{showCreateEventSheet}}" class="sheet-mask" bindtap="onCloseCreateEventSheet">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="sheet-bar"></view>
+      <view class="sheet-head">
+        <view>
+          <text class="badge badge-warm">🎉 主理宠友：{{activePet.name}}</text>
+          <view class="t-subtitle" style="margin-top:6rpx;">创建同城宠友活动</view>
+        </view>
+        <view class="sheet-close-btn" bindtap="onCloseCreateEventSheet">✕</view>
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">1. 活动封面照片</view>
+        <view class="cover-pick-row">
+          <view class="cover-upload-box" bindtap="onChooseEventCover">
+            <image class="cover-preview-img" src="{{eventDraft.coverUrl}}" mode="aspectFill" />
+            <text class="cover-upload-badge">📷 上传封面</text>
+          </view>
+          <scroll-view class="preset-cover-scroll" scroll-x enable-flex>
+            <image wx:for="{{presetCovers}}" wx:key="*this" src="{{item}}" mode="aspectFill"
+                   class="preset-cover-thumb {{eventDraft.coverUrl === item ? 'is-on' : ''}}"
+                   data-url="{{item}}" bindtap="onPickEventCoverPreset" />
+          </scroll-view>
+        </view>
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">2. 活动标题</view>
+        <input class="warm-input" placeholder="如：周末天鹅湖金毛拉布拉多飞盘嘉年华" value="{{eventDraft.title}}" bindinput="onEventTitleInput" />
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">3. 活动地点与时间</view>
+        <view class="loc-pick-flex">
+          <input class="warm-input" style="flex:1;" placeholder="活动地点" value="{{eventDraft.locationName}}" bindinput="onEventLocationInput" />
+          <view class="btn-warm-ghost" bindtap="onChooseEventLocation">🗺️ 腾讯选点</view>
+        </view>
+        <view class="chip-row" style="margin-top:12rpx;">
+          <view wx:for="{{parks}}" wx:key="id"
+                class="opt-pill {{eventDraft.locationName === item.name ? 'is-selected' : ''}}"
+                data-park="{{item.name}}" bindtap="onPickEventPark">{{item.name}}</view>
+        </view>
+        <input class="warm-input" style="margin-top:12rpx;" placeholder="如：周六 14:30" value="{{eventDraft.startTime}}" bindinput="onEventTimeInput" />
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">4. 类型、人数与安全规范</view>
+        <view class="chip-row" style="margin-bottom:12rpx;">
+          <view wx:for="{{eventCategoryOptions}}" wx:key="*this"
+                class="opt-pill {{eventDraft.categoryTag === item ? 'is-selected' : ''}}"
+                data-cat="{{item}}" bindtap="onPickEventCat">{{item}}</view>
+        </view>
+        <view class="chip-row" style="margin-bottom:12rpx;">
+          <view wx:for="{{eventMaxOptions}}" wx:key="*this"
+                class="opt-pill {{eventDraft.maxMembers === item ? 'is-selected' : ''}}"
+                data-max="{{item}}" bindtap="onPickEventMax">限{{item}}人</view>
+          <view wx:for="{{feeOptions}}" wx:key="*this"
+                class="opt-pill {{eventDraft.feeTag === item ? 'is-selected' : ''}}"
+                data-fee="{{item}}" bindtap="onPickEventFee">{{item}}</view>
+        </view>
+        <view class="chip-row">
+          <view wx:for="{{ruleOptions}}" wx:key="*this"
+                class="opt-pill {{helper.contains(eventDraft.safetyTags, item) ? 'is-selected' : ''}}"
+                data-rule="{{item}}" bindtap="onToggleEventRule">✓ {{item}}</view>
+        </view>
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">5. 活动详情介绍</view>
+        <textarea class="warm-textarea" placeholder="介绍活动流程、携带物品或注意事项..." value="{{eventDraft.desc}}" bindinput="onEventDescInput" />
+      </view>
+
+      <view class="btn-primary" bindtap="onSubmitCreateEvent">🎉 发布同城活动</view>
+    </view>
+  </view>
+
+  <!-- 创建兴趣小组弹窗 -->
+  <view wx:if="{{showCreateGroupSheet}}" class="sheet-mask" bindtap="onCloseCreateGroupSheet">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="sheet-bar"></view>
+      <view class="sheet-head">
+        <view>
+          <text class="badge badge-warm">🐾 群主：{{activePet.name}}</text>
+          <view class="t-subtitle" style="margin-top:6rpx;">创建同城兴趣小组</view>
+        </view>
+        <view class="sheet-close-btn" bindtap="onCloseCreateGroupSheet">✕</view>
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">1. 小组头像照片</view>
+        <view class="cover-pick-row">
+          <view class="grp-upload-box" bindtap="onChooseGroupAvatar">
+            <image class="grp-preview-img" src="{{groupDraft.avatar}}" mode="aspectFill" />
+            <text class="cover-upload-badge">📷 换头像</text>
+          </view>
+          <scroll-view class="preset-cover-scroll" scroll-x enable-flex>
+            <image wx:for="{{presetCovers}}" wx:key="*this" src="{{item}}" mode="aspectFill"
+                   class="preset-cover-thumb {{groupDraft.avatar === item ? 'is-on' : ''}}"
+                   data-url="{{item}}" bindtap="onPickGroupAvatarPreset" />
+          </scroll-view>
+        </view>
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">2. 小组名称</view>
+        <input class="warm-input" placeholder="如：合肥柴犬表情包交流社" value="{{groupDraft.name}}" bindinput="onGroupNameInput" />
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">3. 片区与品种标签</view>
+        <view class="chip-row" style="margin-bottom:12rpx;">
+          <view wx:for="{{groupTagOptions}}" wx:key="*this"
+                class="opt-pill {{groupDraft.regionTag === item ? 'is-selected' : ''}}"
+                data-tag="{{item}}" bindtap="onPickGroupTag">{{item}}</view>
+        </view>
+        <input class="warm-input" placeholder="或自定义标签，如：高新区 · 边牧群" value="{{groupDraft.regionTag}}" bindinput="onGroupTagInput" />
+      </view>
+
+      <view class="form-sec">
+        <view class="form-lbl">4. 首期群内热议话题</view>
+        <textarea class="warm-textarea" placeholder="抛个开场白吧，比如：周末大家常去哪个草坪放风？" value="{{groupDraft.hotTopic}}" bindinput="onGroupTopicInput" />
+      </view>
+
+      <view class="btn-primary" bindtap="onSubmitCreateGroup">🐾 创建小组并开通群聊</view>
     </view>
   </view>
 </view>

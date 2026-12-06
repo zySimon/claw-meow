@@ -49,6 +49,10 @@ Page({
     this.setData({ selectedPetId: e.currentTarget.dataset.petId });
   },
 
+  onGoBack() {
+    app.navigateBackSafe('/pages/home/index');
+  },
+
   onContentInput(e) {
     this.setData({ content: e.detail.value, auditError: '' });
   },

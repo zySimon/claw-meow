@@ -23,6 +23,16 @@
   border-radius: 36rpx;
 }
 
+.change-pet-photo-btn {
+  margin-top: 10rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: #FFF3E8;
+  color: #FF7A3D;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
 .vaccine-pill {
   margin-top: 10rpx;
   padding: 4rpx 12rpx;

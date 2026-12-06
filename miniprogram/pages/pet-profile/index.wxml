@@ -1,9 +1,15 @@
 <view class="sub-page-wrap profile-doc-page">
+  <view class="nav-back-bar" style="margin:-20rpx -24rpx 20rpx;">
+    <view class="nav-back-btn" bindtap="onGoBack">‹ 返回上一页</view>
+    <text class="nav-back-title">{{pet.name ? pet.name + '的名片' : '宠物档案'}}</text>
+    <view class="nav-back-spacer"></view>
+  </view>
   <!-- 宠物核心名片卡片 -->
   <view class="zyq-card doc-hero-card">
     <view class="doc-top-row">
       <view class="doc-avatar-wrap">
         <image class="doc-avatar" src="{{pet.avatar}}" mode="aspectFill" bindtap="onPreviewAvatar" />
+        <view wx:if="{{isMine}}" class="change-pet-photo-btn" bindtap="onChangePetPhoto">📷 更换萌照</view>
         <view wx:if="{{pet.vaccine_verified}}" class="vaccine-pill">🛡️ 疫苗本已认证</view>
       </view>
 
